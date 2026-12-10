@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SEO Request Portal</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#1d2733;--mu:#6b7785;--bd:#e0e6ec;--pri:#1a6fe0;--ok:#2e7d32;--bad:#c62828;--hd:#0f2a43}
+@media(prefers-color-scheme:dark){:root{--bg:#10161d;--card:#18212b;--tx:#e8edf2;--mu:#93a1b0;--bd:#2a3644;--pri:#5b9cff;--ok:#5fc16a;--bad:#ff7b72;--hd:#0b1a2a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,Arial,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:var(--hd);color:#fff;padding:14px 18px}header b{font-size:17px}header small{display:block;opacity:.75}
+main{max-width:760px;margin:0 auto;padding:12px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}nav button{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:20px;font-size:14px;cursor:pointer}
+nav button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.btn{border:0;background:var(--pri);color:#fff;padding:10px 18px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer}.btn.ok{background:var(--ok)}.btn.ghost{background:transparent;color:var(--pri);border:1px solid var(--bd)}.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.btn,.row>.mic{flex:none}
+.mic{border:1px solid var(--bd);background:var(--card);border-radius:8px;padding:9px 12px;cursor:pointer;font-size:16px}.mic.rec{background:var(--bad);color:#fff}
+#log{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.m{padding:9px 12px;border-radius:14px;max-width:88%}.m.me{align-self:flex-end;background:var(--pri);color:#fff}.m.ai{background:var(--bg);border:1px solid var(--bd)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{border:1px solid var(--bd);border-radius:16px;padding:5px 11px;font-size:13px;background:var(--bg);cursor:pointer}
+.chk{display:flex;flex-wrap:wrap;gap:8px}.chk label{display:flex;gap:6px;align-items:center;margin:0;color:var(--tx);border:1px solid var(--bd);padding:7px 11px;border-radius:8px}.chk input{width:auto}
+.tpl{border:2px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:8px;cursor:pointer}.tpl.on{border-color:var(--pri)}.tpl small{color:var(--mu)}
+.ms{margin:10px 0 2px;font-weight:700}.ms span{font-weight:400;color:var(--mu);font-size:13px}ul{margin:2px 0 0 18px;padding:0}
+.err{color:var(--bad);font-size:14px;margin-top:8px}.note{color:var(--mu);font-size:13px}
+.st{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;background:var(--bd)}
+.bar{height:8px;background:var(--bd);border-radius:4px;margin:6px 0}.bar i{display:block;height:8px;background:var(--ok);border-radius:4px}
+[hidden]{display:none!important}
+</style></head><body>
+<header><b>SEO Request Portal</b><small id="who">Loading…</small></header>
+<main>
+<nav id="tabs"></nav>
+
+<section id="t-chat" class="card"><div id="log"></div>
+ <div class="row"><textarea id="msg" rows="2" placeholder="e.g. New site example.com, full SEO, due 20 Dec"></textarea><button class="mic" data-for="msg" title="Speak">🎤</button><button class="btn" id="send">Send</button></div>
+ <div class="chips" id="quick"></div></section>
+
+<section id="t-form" class="card" hidden>
+ <label>Website</label><input id="f-site" placeholder="example.com"><label>What do you need?</label><div class="chk" id="f-types"></div>
+ <div class="row"><div><label>Deadline</label><input type="date" id="f-date"></div><div><label>Priority</label><select id="f-pri"><option>Medium</option><option>High</option><option>Low</option></select></div></div>
+ <label>Notes</label><div class="row"><textarea id="f-notes" rows="2" placeholder="Anything we should know (pages, products, competitors)"></textarea><button class="mic" data-for="f-notes">🎤</button></div>
+ <p><button class="btn" id="f-go">Build my plan</button></p></section>
+
+<section id="t-tpl" class="card" hidden><div id="tpls"></div>
+ <label>Website</label><input id="p-site" placeholder="example.com"><div class="row"><div><label>Deadline</label><input type="date" id="p-date"></div><div><label>Approx. pages</label><input type="number" id="p-pages" min="1" placeholder="optional"></div></div>
+ <p><button class="btn" id="p-go">Build my plan</button></p></section>
+
+<section id="t-audit" class="card" hidden><p class="note">Upload an SEO audit (CSV or PDF). We turn the findings into prioritised tasks.</p>
+ <input type="file" id="a-file" accept=".csv,.tsv,.txt,.pdf"><label>Website (if not in the file)</label><input id="a-site" placeholder="example.com">
+ <label>Deadline</label><input type="date" id="a-date"><p><button class="btn" id="a-go">Build my plan</button></p></section>
+
+<section id="t-mail" class="card" hidden><p><b>Prefer email?</b> Write to <b id="mailbox">our SEO tasks inbox</b> from your registered address.</p>
+ <p class="note">Example: “New site example.com, full SEO, due 20 Dec.” If something is missing we reply with one question; once complete the plan goes straight to our team.</p></section>
+
+<section id="t-mine" class="card" hidden><div id="mine" class="note">Loading…</div></section>
+
+<div class="err" id="err"></div>
+<section id="plan" class="card" hidden></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),T0={chat:'Chat',form:'Form',tpl:'Packages',audit:'Upload audit',mail:'Email us',mine:'My requests'};
+let TOK=sessionStorage.getItem('t')||'',cur=null,tplSel=null,ME=null;
+const m=location.hash.match(/t=([^&]+)/);if(m){TOK=decodeURIComponent(m[1]);sessionStorage.setItem('t',TOK);history.replaceState(null,'',location.pathname)}
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(p,o={}){const h={'X-Client-Token':TOK};if(o.json){h['Content-Type']='application/json';o.body=JSON.stringify(o.json)}
+ const r=await fetch('client/'+p,{method:o.method||(o.body?'POST':'GET'),headers:h,body:o.body});let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok)throw new Error(typeof j.data==='string'?j.data:'Something went wrong');return j.data}
+const fail=e=>{$('#err').textContent=e.message||e};const busy=(b,on)=>{b.disabled=on};
+function tab(k){for(const x in T0){$('#t-'+x).hidden=x!==k}document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$('#err').textContent='';if(k==='mine')mine()}
+function bubble(role,t){const d=document.createElement('div');d.className='m '+role;d.textContent=t;$('#log').append(d);$('#log').scrollTop=1e5}
+function showPlan(o){cur={id:o.request_id,status:o.status};const box=$('#plan');if(!o.plan){box.hidden=true;return}
+ const p=o.plan;box.hidden=false;box.innerHTML=`<b>${esc(p.project.title)}</b><div class="note">${p.summary.tasks} tasks · planned finish ${esc(p.summary.finishes)} · requested due ${esc(p.project.end_date)}</div>`+
+ p.milestones.map(x=>`<div class="ms">${esc(x.title)} <span>${esc(x.from_date)} → ${esc(x.to_date)}</span></div><ul>${x.tasks.map(t=>`<li>${esc(t.title)}</li>`).join('')}</ul>`).join('')+
+ `<div class="row" style="margin-top:12px"><div><label>Deadline</label><input type="date" id="e-date" value="${esc(p.project.end_date)}"></div><div><label>Priority</label><select id="e-pri">${['High','Medium','Low'].map(x=>`<option${x===p.project.priority?' selected':''}>${x}</option>`).join('')}</select></div><button class="btn ghost" id="e-go">Update</button></div>
+ <p><button class="btn ok" id="s-go">Send to team</button></p><div class="note">Your account manager reviews every request before work starts. You get an email at each step.</div>`;
+ $('#e-go').onclick=async e=>{busy(e.target,1);try{showPlan({...await api('request/'+cur.id+'/edit',{json:{deadline:$('#e-date').value,priority:$('#e-pri').value}}),request_id:cur.id})}catch(x){fail(x)}busy(e.target,0)};
+ $('#s-go').onclick=async e=>{busy(e.target,1);try{await api('request/'+cur.id+'/submit',{method:'POST'});box.innerHTML='<b>✔ Sent to our team</b><p>We emailed you a confirmation. You will hear from us as soon as it is approved.</p>';cur=null;bubble('ai','Sent! Check your inbox for the confirmation.')}catch(x){fail(x);busy(e.target,0)}};
+ box.scrollIntoView({behavior:'smooth'})}
+async function chat(text){if(!text)return;bubble('me',text);$('#msg').value='';try{const o=await api('chat',{json:{message:text,request_id:cur&&cur.status!=='submitted'?cur.id:null}});bubble('ai',o.reply);showPlan(o);if(!o.plan)cur={id:o.request_id,status:o.status}}catch(x){fail(x)}}
+async function mine(){try{const r=await api('requests');$('#mine').innerHTML=r.length?r.map(x=>`<div class="card" data-id="${x.id}" style="cursor:pointer"><b>#${x.id}</b> ${esc(x.site_url||'')} <span class="st">${esc(x.status)}</span><div class="note">${esc(x.source)} · ${esc(String(x.created_at).slice(0,10))}</div><div class="det"></div></div>`).join(''):'No requests yet.';
+ document.querySelectorAll('#mine .card').forEach(c=>c.onclick=async()=>{const d=await api('request/'+c.dataset.id);const pr=d.progress&&d.progress.total?Math.round(100*(d.progress.done||0)/d.progress.total):null;c.querySelector('.det').innerHTML=(d.request.reject_reason?`<p>Reason: ${esc(d.request.reject_reason)}</p>`:'')+(pr!==null?`<div class="bar"><i style="width:${pr}%"></i></div>${pr}% complete`:'')})}catch(x){fail(x)}}
+function mic(btn){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){btn.hidden=true;return}let r=null;btn.onclick=()=>{if(r){r.stop();return}r=new SR();r.lang=navigator.language||'en-IN';r.interimResults=false;r.onresult=e=>{const t=$('#'+btn.dataset.for);t.value=(t.value+' '+e.results[0][0].transcript).trim()};r.onend=()=>{r=null;btn.classList.remove('rec')};btn.classList.add('rec');r.start()}}
+(async()=>{try{ME=await api('me')}catch(e){document.body.innerHTML='<main><div class="card"><b>Link not valid</b><p>'+esc(e.message)+'</p></div></main>';return}
+ $('#who').textContent=(ME.client.company||ME.client.name||ME.client.email);if(ME.mailbox)$('#mailbox').textContent=ME.mailbox;
+ $('#tabs').innerHTML=Object.entries(T0).map(([k,v])=>`<button data-k="${k}">${v}</button>`).join('');document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.k));
+ $('#f-types').innerHTML=ME.seo_types.map(t=>`<label><input type="checkbox" value="${t.key}">${esc(t.label)}</label>`).join('');
+ $('#tpls').innerHTML=ME.templates.map(t=>`<div class="tpl" data-c="${esc(t.code)}"><b>${esc(t.name)}</b><br><small>${esc(t.description||'')}</small></div>`).join('');
+ document.querySelectorAll('.tpl').forEach(d=>d.onclick=()=>{tplSel=d.dataset.c;document.querySelectorAll('.tpl').forEach(x=>x.classList.toggle('on',x===d))});
+ if(ME.sites.length){$('#f-site').value=$('#p-site').value=$('#a-site').value=ME.sites[0]}
+ $('#quick').innerHTML=['Full SEO for my site','Monthly SEO','Backlink drive','Technical audit'].map(x=>`<span class="chip">${x}</span>`).join('');
+ document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{$('#msg').value=c.textContent+($('#f-site').value?' for '+$('#f-site').value:'')+', due ';$('#msg').focus()});
+ document.querySelectorAll('.mic').forEach(mic);
+ bubble('ai','Hi! Tell me what you need — site, type of SEO work and deadline. You can also tap the mic.');
+ $('#send').onclick=()=>chat($('#msg').value.trim());$('#msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();chat($('#msg').value.trim())}};
+ const go=(btn,path,json)=>btn.onclick=async()=>{busy(btn,1);$('#err').textContent='';try{const o=await api(path,{json:json()});if(o.status==='needs_info')fail('Missing: '+o.missing.join(', ').replace(/_/g,' '));showPlan(o)}catch(x){fail(x)}busy(btn,0)};
+ go($('#f-go'),'form',()=>({site_url:$('#f-site').value,seo_types:[...document.querySelectorAll('#f-types input:checked')].map(i=>i.value),deadline:$('#f-date').value,priority:$('#f-pri').value,notes:$('#f-notes').value}));
+ go($('#p-go'),'template',()=>({template_code:tplSel,site_url:$('#p-site').value,deadline:$('#p-date').value,pages:$('#p-pages').value}));
+ $('#a-go').onclick=async e=>{const f=$('#a-file').files[0];if(!f)return fail('Choose a CSV or PDF file');busy(e.target,1);$('#err').textContent='';const fd=new FormData();fd.append('file',f);fd.append('site_url',$('#a-site').value);fd.append('deadline',$('#a-date').value);
+  try{const r=await fetch('client/audit',{method:'POST',headers:{'X-Client-Token':TOK},body:fd});const j=await r.json();if(!r.ok)throw new Error(j.data);showPlan(j.data)}catch(x){fail(x)}busy(e.target,0)};
+ tab('chat')})();
+</script></body></html>
