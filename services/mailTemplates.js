@@ -27,48 +27,67 @@ const PRIO = { 1: 'High', 2: 'High', 3: 'Medium', 4: 'Low', 5: 'Low' };
 const prioLabel = (p) => PRIO[p] || p || 'Medium';
 const prioColor = (p) => ({ High: '#c62828', Medium: '#e08a00', Low: '#2e7d32' }[prioLabel(p)] || '#555');
 
-const btn = (href, label, color = '#1a73e8') =>
-  `<a href="${esc(href)}" style="display:inline-block;background:${color};color:#fff;text-decoration:none;padding:9px 16px;border-radius:6px;font-size:13px;font-weight:600;margin:2px 6px 2px 0">${esc(label)}</a>`;
+const BRAND = () => process.env.MAIL_BRAND_NAME || 'Unitd Technologies';
+const COLOR = () => process.env.MAIL_BRAND_COLOR || '#0f2a43';
+const ACCENT = () => process.env.MAIL_ACCENT_COLOR || '#1a6fe0';
 
-const shell = (title, inner) => `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#222">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:22px 10px">
-<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;background:#fff;border-radius:10px;overflow:hidden;border:1px solid #e3e7ec">
-<tr><td style="background:#0f2a43;color:#fff;padding:16px 22px;font-size:16px;font-weight:700">${esc(title)}</td></tr>
-<tr><td style="padding:22px;font-size:14px;line-height:1.55">${inner}</td></tr>
-<tr><td style="padding:12px 22px;background:#f8fafb;color:#8a94a0;font-size:11px">Unitd Technologies &middot; Project Management System. This is an automated message.</td></tr>
+const btn = (href, label, color) => `<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;margin:4px 8px 4px 0"><tr><td style="background:${color || ACCENT()};border-radius:8px">
+<a href="${esc(href)}" style="display:inline-block;padding:11px 20px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;text-decoration:none">${esc(label)}</a></td></tr></table>`;
+
+const chip = (text, color) => `<span style="display:inline-block;background:${color}1a;color:${color};border:1px solid ${color}55;border-radius:10px;padding:1px 9px;font-size:11px;font-weight:700">${esc(text)}</span>`;
+
+/** Row of big numbers: stats([['Tasks', 12], ['Hours', 40], ['Finish', '2026-12-30']]) */
+const stats = (items) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="8" style="margin:14px -8px"><tr>${items.map(([k, v]) =>
+  `<td align="center" style="background:#f3f6fa;border-radius:10px;padding:12px 6px"><div style="font-size:20px;font-weight:700;color:${COLOR()}">${esc(v)}</div><div style="font-size:11px;color:#6b7785;text-transform:uppercase;letter-spacing:.6px;margin-top:2px">${esc(k)}</div></td>`).join('')}</tr></table>`;
+
+const note = (html, kind = 'info') => { const c = { info: ['#eef5ff', '#1a6fe0'], warn: ['#fff6e8', '#e08a00'], ok: ['#eef8ef', '#2e7d32'] }[kind]; return `<div style="background:${c[0]};border-left:4px solid ${c[1]};border-radius:6px;padding:11px 14px;margin:14px 0;font-size:13px;color:#33404d">${html}</div>`; };
+
+const shell = (title, inner, pre = '') => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:#eef1f5;font-family:Arial,Helvetica,sans-serif;color:#222">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(pre || title)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e1e6ec">
+<tr><td style="background:${COLOR()};padding:20px 28px 18px">
+  <div style="color:#9fb4c9;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;font-weight:700">${esc(BRAND())}</div>
+  <div style="color:#ffffff;font-size:21px;font-weight:700;line-height:1.3;margin-top:6px">${esc(title)}</div></td></tr>
+<tr><td style="height:4px;background:${ACCENT()};line-height:4px;font-size:0">&nbsp;</td></tr>
+<tr><td style="padding:26px 28px 22px;font-size:14px;line-height:1.6;color:#2a3440">${inner}</td></tr>
+<tr><td style="padding:16px 28px;background:#f7f9fb;border-top:1px solid #e9edf1;color:#8a94a0;font-size:11px;line-height:1.6">
+  ${esc(BRAND())} &middot; Project Management System<br>This is an automated message. The buttons in it are personal &mdash; please do not forward this email.</td></tr>
 </table></td></tr></table></body></html>`;
 
-const th = 'text-align:left;padding:6px 8px;background:#f0f3f6;font-size:12px;border-bottom:1px solid #dde3e9';
-const td = 'padding:6px 8px;border-bottom:1px solid #eef1f4;font-size:13px;vertical-align:top';
+const th = 'text-align:left;padding:8px 10px;background:#f3f6fa;font-size:11px;color:#6b7785;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid #e3e8ee';
+const td = 'padding:10px;border-bottom:1px solid #eef1f4;font-size:13px;vertical-align:top';
 
 function planTable(plan) {
   return plan.milestones.map((m) => `
-    <p style="margin:14px 0 4px;font-weight:700">${esc(m.title)} <span style="color:#8a94a0;font-weight:400">(${esc(m.from_date)} &rarr; ${esc(m.to_date)})</span></p>
-    <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ec;border-radius:6px">
-      <tr><th style="${th}">Task</th><th style="${th}">Assignee</th><th style="${th}">Hours</th><th style="${th}">Dates</th></tr>
-      ${m.tasks.map((t) => `<tr><td style="${td}">${esc(t.title)}${t.subtasks.length ? `<div style="color:#8a94a0;font-size:11px">${t.subtasks.length} subtasks</div>` : ''}</td>
-        <td style="${td}">${esc(t.employee_name || 'Unassigned')}</td><td style="${td}">${esc(t.hours)}</td>
-        <td style="${td}">${esc(t.start_date)} &rarr; ${esc(t.end_date)}</td></tr>`).join('')}
+    <div style="margin:18px 0 6px;font-size:14px;font-weight:700;color:${COLOR()}">${esc(m.title)} <span style="color:#8a94a0;font-weight:400;font-size:12px">&nbsp;${esc(m.from_date)} &rarr; ${esc(m.to_date)}</span></div>
+    <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8ee;border-radius:8px;border-collapse:separate;overflow:hidden">
+      <tr><th style="${th}">Task</th><th style="${th}">Owner</th><th style="${th}">Dates</th><th style="${th};text-align:right">Hrs</th></tr>
+      ${m.tasks.map((t, i) => `<tr style="background:${i % 2 ? '#fbfcfd' : '#ffffff'}"><td style="${td}"><b>${esc(t.title)}</b>${t.subtasks.length ? `<div style="color:#8a94a0;font-size:11px;margin-top:2px">${t.subtasks.length} subtasks</div>` : ''}</td>
+        <td style="${td}">${esc(t.employee_name || 'Unassigned')}</td><td style="${td};white-space:nowrap">${esc(t.start_date)}<br><span style="color:#8a94a0">&rarr; ${esc(t.end_date)}</span></td>
+        <td style="${td};text-align:right">${esc(t.hours)}</td></tr>`).join('')}
     </table>`).join('');
 }
 
 /* 1. Preview to the manager (email-in + "send me the preview"). */
 function previewMail({ request, plan, client = null }) {
   const s = plan.summary;
-  const warn = plan.warnings.length ? `<div style="background:#fff4e5;border:1px solid #ffd9a3;padding:10px 12px;border-radius:6px;margin:12px 0">${plan.warnings.map((w) => `&#9888; ${esc(w)}`).join('<br>')}</div>` : '';
-  const adj = plan.adjustments.length ? `<p style="color:#5f6b76;font-size:12px">Adjusted: ${plan.adjustments.map(esc).join('; ')}</p>` : '';
+  const warn = plan.warnings.length ? note(plan.warnings.map((w) => `&#9888; ${esc(w)}`).join('<br>'), 'warn') : '';
+  const adj = plan.adjustments.length ? `<p style="color:#6b7785;font-size:12px;margin:6px 0">Adjusted for this site: ${plan.adjustments.map(esc).join('; ')}</p>` : '';
+  const who = client ? note(`<b>${esc(client.name || client.email)}</b>${client.company ? ` &middot; ${esc(client.company)}` : ''} (${esc(client.email)}) sent this request via <b>${esc(request.source)}</b>. The client has been told the team will review it.`) : '';
   return {
-    subject: `[TR-${request.id}] Review plan: ${plan.project.title}`,
+    subject: `[TR-${request.id}] ${client ? 'Client request' : 'Plan'} to approve: ${plan.project.title}`,
     html: shell(client ? 'Client request waiting for your approval' : 'Task plan ready for your approval', `
-      ${client ? `<div style="background:#e8f1fd;border:1px solid #b9d4f7;padding:10px 12px;border-radius:6px;margin-bottom:12px">Requested by <b>${esc(client.name || client.email)}</b>${client.company ? ` &middot; ${esc(client.company)}` : ''} (${esc(client.email)}) via <b>${esc(request.source)}</b>. The client has been told the team will review it.</div>` : ''}
-      <p><b>${esc(plan.project.title)}</b><br>${esc(plan.project.site_url || '')}<br>
-      Due <b>${esc(plan.project.end_date)}</b> &middot; Priority <b style="color:${prioColor(plan.project.priority)}">${esc(plan.project.priority)}</b></p>
-      <p>${s.milestones} milestones &middot; ${s.tasks} tasks &middot; ${s.subtasks} subtasks &middot; <b>${s.total_hours} hours</b> &middot; projected finish ${esc(s.finishes)}</p>
-      ${s.people.length ? `<p style="color:#5f6b76">Team: ${s.people.map((p) => `${esc(p.name)} (${p.hours}h)`).join(', ')}</p>` : ''}
+      ${who}
+      <div style="font-size:18px;font-weight:700;color:${COLOR()}">${esc(plan.project.title)}</div>
+      <div style="color:#6b7785;margin-top:2px">${esc(plan.project.site_url || '')} &nbsp;&middot;&nbsp; Due <b>${esc(plan.project.end_date)}</b> &nbsp;&middot;&nbsp; ${chip(`${esc(plan.project.priority)} priority`, prioColor(plan.project.priority))}</div>
+      ${stats([['Tasks', s.tasks], ['Subtasks', s.subtasks], ['Hours', s.total_hours], ['Finish', s.finishes]])}
+      ${s.people.length ? `<div style="font-size:13px;color:#4a5663"><b>Team:</b> ${s.people.map((p) => `${esc(p.name)} (${p.hours}h)`).join(' &middot; ')}</div>` : ''}
       ${warn}${adj}
-      <p>${btn(link.approve(request.id), 'Approve & assign', '#2e7d32')}${btn(link.crmRequest(request.id), 'Edit in CRM', '#1a73e8')}${btn(link.reject(request.id), 'Reject', '#c62828')}</p>
+      <div style="margin:18px 0 4px">${btn(link.approve(request.id), 'Approve & assign', '#2e7d32')}${btn(link.crmRequest(request.id), 'Edit in CRM', ACCENT())}${btn(link.reject(request.id), 'Reject', '#c62828')}</div>
       ${planTable(plan)}
-      <p style="color:#8a94a0;font-size:12px;margin-top:16px">Nothing is created or sent to the team until you approve.${client ? ' Rejecting also emails the client.' : ''}</p>`),
+      <p style="color:#8a94a0;font-size:12px;margin-top:18px">Nothing is created or sent to the team until you approve.${client ? ' Rejecting also emails the client.' : ''}</p>`, `${s.tasks} tasks, ${s.total_hours} hours, finish ${s.finishes}`),
   };
 }
 
@@ -85,23 +104,23 @@ function infoNeededMail({ request, question }) {
 
 /* 3. Assignment to an employee: all their tasks of one approved request, with accept / reject / help buttons. */
 function assignmentMail({ employee, project, request, tasks }) {
+  const hrs = tasks.reduce((a, t) => a + Number(t.estimated_hours || 0), 0);
+  const first = tasks.map((t) => t.start_date).sort()[0]; const last = tasks.map((t) => t.end_date).sort().slice(-1)[0];
   return {
-    subject: `New SEO tasks assigned: ${project.title} (${tasks.length})`,
+    subject: `${tasks.length} new task${tasks.length === 1 ? '' : 's'} for you: ${project.title}`,
     html: shell(`${tasks.length} new task${tasks.length === 1 ? '' : 's'} assigned to you`, `
-      <p>Hi ${esc(employee.name)},</p>
-      <p>You have been assigned work on <b>${esc(project.title)}</b>${project.site_url ? ` (${esc(project.site_url)})` : ''}.</p>
-      <p>${btn(link.respondAll(request.id, employee.id), 'Accept all tasks', '#2e7d32')}${btn(link.crmProject(project.id), 'Open in CRM', '#1a73e8')}</p>
-      <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ec;border-radius:6px;margin-top:8px">
-        <tr><th style="${th}">Task</th><th style="${th}">Hours</th><th style="${th}">Dates</th><th style="${th}">Respond</th></tr>
-        ${tasks.map((t) => `<tr>
-          <td style="${td}"><b>${esc(t.task_title)}</b><div style="font-size:11px;color:${prioColor(t.priority)}">${esc(prioLabel(t.priority))} priority</div>
-            ${t.subtasks && t.subtasks.length ? `<ul style="margin:4px 0 0 16px;padding:0;color:#5f6b76;font-size:12px">${t.subtasks.map((s) => `<li>${esc(s.task_title)} (${esc(s.estimated_hours)}h)</li>`).join('')}</ul>` : ''}</td>
-          <td style="${td}">${esc(t.estimated_hours)}</td><td style="${td}">${esc(t.start_date)}<br>&rarr; ${esc(t.end_date)}</td>
-          <td style="${td};white-space:nowrap"><a href="${link.respond(t.project_task_id, 'accept')}" style="color:#2e7d32;font-weight:700">Accept</a><br>
-            <a href="${link.respond(t.project_task_id, 'reject')}" style="color:#c62828">Reject</a><br>
-            <a href="${link.respond(t.project_task_id, 'help')}" style="color:#e08a00">Need help</a></td></tr>`).join('')}
-      </table>
-      <p style="color:#8a94a0;font-size:12px;margin-top:14px">Once accepted, use the links in reminder emails (or the CRM) to mark tasks In progress, Completed or Blocked.</p>`),
+      <p style="margin:0 0 6px">Hi ${esc(employee.name)},</p>
+      <p style="margin:0">You have been assigned work on <b>${esc(project.title)}</b>${project.site_url ? ` &middot; ${esc(project.site_url)}` : ''}.</p>
+      ${stats([['Tasks', tasks.length], ['Hours', Math.round(hrs * 10) / 10], ['From', first], ['Until', last]])}
+      <div>${btn(link.respondAll(request.id, employee.id), 'Accept all tasks', '#2e7d32')}${btn(link.crmProject(project.id), 'Open in CRM', ACCENT())}</div>
+      ${tasks.map((t) => `<table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e8ee;border-radius:10px;margin-top:12px;border-collapse:separate"><tr><td style="padding:12px 14px">
+        <div style="font-size:14px;font-weight:700;color:${COLOR()}">${esc(t.task_title)}</div>
+        <div style="margin:5px 0;color:#6b7785;font-size:12px">${esc(t.start_date)} &rarr; ${esc(t.end_date)} &nbsp;&middot;&nbsp; ${esc(t.estimated_hours)} h &nbsp;&middot;&nbsp; ${chip(`${prioLabel(t.priority)} priority`, prioColor(t.priority))}</div>
+        ${t.subtasks && t.subtasks.length ? `<ul style="margin:6px 0 4px 18px;padding:0;color:#5f6b76;font-size:12px">${t.subtasks.map((x) => `<li>${esc(x.task_title)} (${esc(x.estimated_hours)}h)</li>`).join('')}</ul>` : ''}
+        <div style="margin-top:8px;font-size:13px"><a href="${link.respond(t.project_task_id, 'accept')}" style="color:#2e7d32;font-weight:700;text-decoration:none">&#10003; Accept</a> &nbsp;&nbsp;
+          <a href="${link.respond(t.project_task_id, 'reject')}" style="color:#c62828;text-decoration:none">&#10007; Reject</a> &nbsp;&nbsp;
+          <a href="${link.respond(t.project_task_id, 'help')}" style="color:#e08a00;text-decoration:none">? Need help</a></div></td></tr></table>`).join('')}
+      <p style="color:#8a94a0;font-size:12px;margin-top:16px">After you accept, the reminder emails give you one-click links to mark a task In progress, Completed or Blocked.</p>`, `${tasks.length} tasks, ${Math.round(hrs)} hours, ${first} to ${last}`),
   };
 }
 
@@ -144,11 +163,12 @@ function escalationMail({ items }) {
 }
 
 /* 7. Daily management report. */
-function dailyReportMail({ date, projects, people, totals }) {
+function dailyReportMail({ date, projects, people, totals, digest }) {
   const bar = (p) => `<div style="background:#e8edf2;border-radius:4px;height:8px;width:140px"><div style="background:#2e7d32;height:8px;border-radius:4px;width:${Math.min(100, p)}%"></div></div>`;
   return {
     subject: `Daily task report - ${date}`,
     html: shell(`Daily report - ${date}`, `
+      ${digest ? aiDigestBlock(digest) : ''}
       <p>${totals.open} open &middot; <b style="color:#c62828">${totals.overdue} overdue</b> &middot; ${totals.blocked} blocked &middot; ${totals.awaiting} awaiting acceptance &middot; ${totals.doneToday} completed today</p>
       <p style="margin:14px 0 4px;font-weight:700">Project progress</p>
       <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ec"><tr><th style="${th}">Project</th><th style="${th}">Progress</th><th style="${th}">Overdue</th><th style="${th}">Due</th></tr>
@@ -209,4 +229,39 @@ const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8">
 <body style="font-family:Arial,sans-serif;background:#f4f6f8;margin:0"><div style="max-width:460px;margin:60px auto;background:#fff;border:1px solid #e3e7ec;border-radius:10px;padding:26px">
 <h2 style="margin-top:0;color:#0f2a43">${esc(title)}</h2>${body}</div></body></html>`;
 
-module.exports = { sign, verify, link, esc, prioLabel, previewMail, infoNeededMail, clientAckMail, clientInfoMail, clientApprovedMail, clientRejectedMail, clientCompletedMail, clientInviteMail, assignmentMail, responseMail, reminderMail, escalationMail, dailyReportMail, page, btn };
+/* ---- AI project manager blocks ---- */
+const LEVEL = { high: '#c62828', medium: '#e08a00', low: '#6b7785' };
+function aiDigestBlock(d) {
+  const risks = (d.risks || []).map((r) => `<tr><td style="${td}">${chip(r.level, LEVEL[r.level])}</td><td style="${td}"><b>${esc(r.title)}</b><br><span style="color:#6b7785">${esc(r.project_title)} &middot; ${esc(r.employee_name || 'unassigned')}</span></td><td style="${td}">${esc((r.reasons || []).slice(0, 2).join('; '))}</td><td style="${td}">${esc(r.forecast_end || '')}</td></tr>`).join('');
+  const recs = (d.recommendations || []).map((r) => `<li>${esc(r.task)} <span style="color:#6b7785">(${esc(r.project)})</span>${r.to ? ` &rarr; <b>${esc(r.to)}</b>` : ''}: ${esc(r.reason)}</li>`).join('');
+  const soon = (d.due_soon || []).map((t) => `<li>${esc(t.title)} <span style="color:#6b7785">(${esc(t.project)}${t.employee ? `, ${esc(t.employee)}` : ''})</span> &mdash; ${t.in_days === 0 ? 'today' : `in ${t.in_days} day(s)`}</li>`).join('');
+  return `${note(`<b>AI project manager</b><br>${esc(d.summary)}`, (d.risks || []).some((r) => r.level === 'high') ? 'warn' : 'info')}
+    ${risks ? `<p style="margin:14px 0 4px;font-weight:700">Tasks most at risk</p><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ec"><tr><th style="${th}">Risk</th><th style="${th}">Task</th><th style="${th}">Why</th><th style="${th}">Forecast end</th></tr>${risks}</table>` : ''}
+    ${recs ? `<p style="margin:14px 0 4px;font-weight:700">Suggested reassignments</p><ul style="margin:0;padding-left:18px">${recs}</ul>` : ''}
+    ${soon ? `<p style="margin:14px 0 4px;font-weight:700">Deadlines in the next 3 days</p><ul style="margin:0;padding-left:18px">${soon}</ul>` : ''}`;
+}
+function riskAlertMail({ risks, recommendations, summary }) {
+  return { subject: `${risks.length} high-risk task(s) need attention`, html: shell('High-risk tasks', `${aiDigestBlock({ summary, risks, recommendations })}<p style="color:#6b7785;font-size:12px">Scores combine overdue days, blockers, late dependencies, missing responses, progress vs time and workload. Apply a suggestion in the CRM: POST /taskintake/ai/reassign.</p>`) };
+}
+function dependencyReadyMail({ employee, task, project, finished, respondLink }) {
+  return { subject: `Ready to start: ${task.task_title}`, html: shell('Your next task is unblocked', `<p>Hi ${esc(employee.name)},</p><p><b>${esc(finished)}</b> is finished, so <b>${esc(task.task_title)}</b> (${esc(project.title)}) can start now. Planned ${esc(String(task.start_date || '').slice(0, 10))} &rarr; ${esc(String(task.end_date || '').slice(0, 10))}.</p><p>${btn(respondLink, 'Start this task')}</p>`) };
+}
+function clientProgressMail({ client, report, portalUrl }) {
+  const bar = (p, c) => `<div style="background:#e8edf2;border-radius:4px;height:8px;width:100%"><div style="background:${c || '#2e7d32'};height:8px;border-radius:4px;width:${Math.min(100, p)}%"></div></div>`;
+  const HC = { on_track: ['On track', '#2e7d32'], delayed: ['Slightly delayed', '#e08a00'], completed: ['Completed', '#1a6fe0'] };
+  const metrics = (report.metrics || []).length ? `<p style="margin:18px 0 4px;font-weight:700">SEO performance</p>${stats(report.metrics.slice(0, 4).map((m) => [m.label, m.value]))}<table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ec"><tr><th style="${th}">Metric</th><th style="${th}">This period</th><th style="${th}">Previous</th></tr>${report.metrics.map((m) => `<tr><td style="${td}">${esc(m.label)}</td><td style="${td}"><b>${esc(m.value)}</b></td><td style="${td}">${esc(m.previous || '-')}</td></tr>`).join('')}</table>` : '';
+  const projects = report.projects.map((p) => {
+    const [hl, hc] = HC[p.health] || HC.on_track;
+    return `<div style="border:1px solid #e3e7ec;border-radius:10px;padding:14px 16px;margin:14px 0">
+      <div style="font-size:15px;font-weight:700">${esc(p.title)} ${chip(hl, hc)}</div>
+      <div style="color:#6b7785;font-size:12px;margin:2px 0 8px">${esc(p.site_url || '')} &middot; ${p.status === 'Completed' ? 'finished' : `expected finish ${esc(p.expected_end || '-')}`}</div>
+      ${bar(p.progress)}<div style="font-size:12px;color:#6b7785;margin:3px 0 10px">${p.progress}% complete</div>
+      ${p.completed.length ? `<p style="margin:8px 0 2px;font-weight:700">Completed work</p><ul style="margin:0;padding-left:18px">${p.completed.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+      ${p.upcoming.length ? `<p style="margin:10px 0 2px;font-weight:700">Coming up</p><ul style="margin:0;padding-left:18px">${p.upcoming.map((t) => `<li>${esc(t.title)} <span style="color:#6b7785">(${esc(t.start_date)} &rarr; ${esc(t.end_date)})</span></li>`).join('')}</ul>` : ''}
+      ${p.milestones.length ? `<p style="margin:10px 0 2px;font-weight:700">Milestones</p><table width="100%" cellpadding="0" cellspacing="0">${p.milestones.map((m) => `<tr><td style="${td}">${esc(m.title)}</td><td style="${td}">${esc(m.from_date || '')} &rarr; ${esc(m.to_date || '')}</td><td style="${td}">${esc(m.status)}</td></tr>`).join('')}</table>` : ''}</div>`;
+  }).join('');
+  return { subject: `${{ weekly: 'Weekly', monthly: 'Monthly' }[report.kind] || 'Project'} SEO progress report - ${report.period.label}`,
+    html: shell(`${{ weekly: 'Weekly', monthly: 'Monthly' }[report.kind] || 'Project'} progress report`, `<p>Hi ${esc(client.name || 'there')},</p><p>Here is where your SEO work stands for <b>${esc(report.period.label)}</b>.</p>${projects}${metrics}<p>${btn(portalUrl, 'Open my portal')}</p>`) };
+}
+
+module.exports = { aiDigestBlock, riskAlertMail, dependencyReadyMail, clientProgressMail, sign, verify, link, esc, shell, btn, chip, stats, note, prioLabel, previewMail, infoNeededMail, clientAckMail, clientInfoMail, clientApprovedMail, clientRejectedMail, clientCompletedMail, clientInviteMail, assignmentMail, responseMail, reminderMail, escalationMail, dailyReportMail, page, btn };

@@ -15,6 +15,7 @@ const jwt = require('jsonwebtoken');
 const fileUpload = require('express-fileupload');
 const S = require('../services/taskService');
 const M = require('../services/mailTemplates');
+const I = require('../services/insights');
 const A = require('../services/auditParser');
 const { SEO_TYPES, TYPE_ORDER } = require('../services/taskCatalog');
 
@@ -102,6 +103,43 @@ router.post('/request/:id/edit', mgr, wrap(async (req, res) => { const r = await
 router.post('/request/:id/approve', mgr, wrap(async (req, res) => ok(res, await S.approveRequest(Number(req.params.id), req.user.name))));
 router.post('/request/:id/reject', mgr, wrap(async (req, res) => { const done = await S.rejectRequest(Number(req.params.id), req.user.name, req.body && req.body.reason); if (!done) throw httpErr(409, 'Request can no longer be rejected'); ok(res, { rejected: true }); }));
 router.post('/task/:id/respond', requireLogin, wrap(async (req, res) => ok(res, await S.respondToTask(Number(req.params.id), String(req.body.action), req.body.note, req.user.name))));
+router.get('/dash', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'dashboard.html')));   // manager dashboard page (open it with the link from dashlink.js)
+router.get('/dash-link', mgr, wrap(async (req, res) => ok(res, { url: `${(process.env.PUBLIC_API_BASE || '').replace(/\/$/, '')}/taskintake/dash#t=${S.dashToken(1)}` })));   // CRM menu: logged-in manager gets a 1-day dashboard link
+const dashAuth = (req) => { if (!S.dashOk(req.headers['x-dash-token'])) throw httpErr(401, 'Dashboard link expired or invalid'); };
+router.get('/dash/data', wrap(async (req, res) => {
+  dashAuth(req); const d = await S.dashboardData(req.query);
+  try {
+    d.insights = await I.dashboardInsights();
+    const LBL = { available: 'Available', busy: 'Busy', overloaded: 'Overloaded', on_leave: 'On leave' };   // flat keys used by the dashboard, tests and the CRM
+    d.team = d.insights.workload.map((w) => ({ ...w, status: LBL[w.status] || w.status, utilisation: w.utilisation, open_hours: w.open_hours, active_tasks: w.active_tasks }));
+    d.upcoming = d.insights.upcoming; d.milestones = d.insights.milestones; d.performance = d.insights.performance;
+  } catch (e) { console.error('[insights]', e.message); d.insights = null; }
+  ok(res, d);
+}));
+router.get('/dash/risk', wrap(async (req, res) => { dashAuth(req); ok(res, await I.riskView()); }));   // which projects are at risk and why, bottlenecks, advice
+router.post('/dash/ask', wrap(async (req, res) => { dashAuth(req); ok(res, await I.ask(req.body && req.body.question)); }));   // dashboard "Ask the AI project manager" box
+
+/* ---------- management: workload, timeline, risks, AI project manager ---------- */
+router.get('/workload', requireLogin, wrap(async (req, res) => ok(res, (await I.snapshot()).workload.map(({ skills, leave, ...w }) => ({ ...w, skills, leave })))));        // available | busy | overloaded | on_leave
+router.get('/timeline/:projectId', requireLogin, wrap(async (req, res) => ok(res, await I.timeline(Number(req.params.projectId)))));                                         // milestones, dependencies, critical path, forecast
+router.get('/risks', requireLogin, wrap(async (req, res) => { const s = await I.snapshot(); ok(res, { risks: s.risks, projects: s.projects, bottlenecks: s.bottlenecks, recommendations: s.recommendations }); }));
+router.get('/performance', requireLogin, wrap(async (req, res) => ok(res, await I.performance())));
+router.get('/ai/summary', requireLogin, wrap(async (req, res) => ok(res, await I.aiSummary())));
+router.post('/ai/ask', requireLogin, wrap(async (req, res) => ok(res, await I.ask(req.body && req.body.question))));
+router.post('/request/:id/progress-report', mgr, wrap(async (req, res) => ok(res, await I.sendRequestReport(Number(req.params.id)))));   // manager mails the client a progress report for one request
+router.post('/ai/reassign', mgr, wrap(async (req, res) => ok(res, await I.reassignTask(Number(req.body.task_id), Number(req.body.employee_id), req.user.name))));   // apply a recommendation
+
+/* ---------- client progress reports and monthly SEO metrics ---------- */
+router.get('/client-report/:clientId', mgr, wrap(async (req, res) => ok(res, await I.clientReportData(Number(req.params.clientId), req.query.kind === 'weekly' ? 'weekly' : 'monthly'))));   // preview
+router.post('/client-reports/send', mgr, wrap(async (req, res) => ok(res, await I.sendClientReport(Number(req.body.client_id), req.body.kind === 'weekly' ? 'weekly' : 'monthly', new Date(), true))));
+router.post('/report-metrics', mgr, wrap(async (req, res) => {   // e.g. {client_id, period:"2026-12", metrics:[{label:"Organic sessions", value:"4,210", previous:"3,900"}]}
+  const b = req.body || {}; if (!Number(b.client_id) || !/^\d{4}-\d{2}$/.test(String(b.period || '')) || !Array.isArray(b.metrics)) throw httpErr(400, 'client_id, period (YYYY-MM) and metrics[] are required');
+  for (const m of b.metrics.slice(0, 20)) { if (!m.label || m.value == null) continue;
+    await S.q('INSERT INTO task_report_metric (client_id, project_id, period, label, value, previous) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE value = VALUES(value), previous = VALUES(previous)', [Number(b.client_id), b.project_id || null, b.period, String(m.label).slice(0, 80), String(m.value).slice(0, 40), m.previous == null ? null : String(m.previous).slice(0, 40)]); }
+  ok(res, { saved: true });
+}));
+router.get('/report-metrics', mgr, wrap(async (req, res) => ok(res, await S.q('SELECT client_id, period, label, value, previous FROM task_report_metric WHERE client_id = ? ORDER BY period DESC, id', [Number(req.query.client_id)]))));
+router.post('/jobs/client-reports', requireKey, wrap(async (req, res) => ok(res, await I.runClientReports(req.body && req.body.kind === 'weekly' ? 'weekly' : 'monthly'))));
 router.get('/dashboard', requireLogin, wrap(async (req, res) => ok(res, await S.reportData())));
 
 /* ---------- CRM: admin (skills used for employee selection, managers allowed to create by email) ---------- */
@@ -135,9 +173,11 @@ router.get('/client/me', CL, wrap(async (req, res) => ok(res, {
   client: { name: req.client.name, email: req.client.email, company: req.client.company },
   seo_types: TYPE_ORDER.map((k) => ({ key: k, label: SEO_TYPES[k].label })), priorities: ['High', 'Medium', 'Low'],
   templates: (await S.listTemplates()).map((t) => ({ code: t.code, name: t.name, description: t.description })),
-  mailbox: process.env.INTAKE_MAILBOX || null,
+  mailbox: process.env.INTAKE_MAILBOX || null, ai_search: require('../services/llm').enabled() ? 'ai' : 'keywords', custom_types: (await S.customTypes()).map((c) => ({ code: c.code, label: c.label, hours: Number(c.hours) })),
   sites: String(req.client.client.site_urls || '').split(',').map((x) => x.trim()).filter(Boolean),
 })));
+router.get('/client/report/:id', CL, wrap(async (req, res) => { const r = await ownRequest(req); ok(res, await I.requestReport(r.id)); }));   // progress of one request inside the portal
+router.get('/client/report', CL, wrap(async (req, res) => ok(res, await I.clientReportData(req.client.client_id, req.query.kind === 'weekly' ? 'weekly' : 'monthly'))));   // same report inside the client portal
 router.get('/client/requests', CL, wrap(async (req, res) => ok(res, await S.q('SELECT id, source, status, site_url, created_at, submitted_at FROM task_request WHERE client_id = ? ORDER BY id DESC LIMIT 30', [req.client.client_id]))));
 router.get('/client/request/:id', CL, wrap(async (req, res) => {
   const r = await ownRequest(req);
@@ -148,6 +188,12 @@ router.get('/client/request/:id', CL, wrap(async (req, res) => {
 router.post('/client/chat', CL, wrap(async (req, res) => {
   const message = String(req.body.message || '').trim(); if (!message) throw httpErr(400, 'message is required');
   ok(res, clientReply(await S.chat({ request_id: req.body.request_id ? Number(req.body.request_id) : null, message: message.slice(0, 2000), user: req.client })));
+}));
+const suggestCount = new Map();   // simple per-client daily cap for LLM calls
+router.post('/client/suggest', CL, wrap(async (req, res) => {
+  const key = `${req.client.client_id}:${new Date().toISOString().slice(0, 10)}`; const n = (suggestCount.get(key) || 0) + 1; suggestCount.set(key, n);
+  if (n > Number(process.env.CLIENT_SUGGEST_LIMIT || 40)) throw httpErr(429, 'Search limit reached for today. Please use the form or contact your account manager.');
+  ok(res, await S.suggest({ text: String(req.body.text || '').slice(0, 1500) }));
 }));
 router.post('/client/form', CL, wrap(async (req, res) => ok(res, clientReply(await S.form({ body: req.body, user: req.client })))));
 router.post('/client/template', CL, wrap(async (req, res) => ok(res, clientReply(await S.fromTemplate({ body: req.body, user: req.client })))));
@@ -164,6 +210,9 @@ router.post('/client/request/:id/submit', CL, wrap(async (req, res) => { const r
 
 /* ---------- CRM admin: clients (who may use the portal / email-in) ---------- */
 router.get('/clients', mgr, wrap(async (req, res) => ok(res, await S.q('SELECT id, email, name, company, customer_id, site_urls, auto_approve, active, created_at FROM task_client ORDER BY id DESC'))));
+router.post('/suggest', mgr, wrap(async (req, res) => ok(res, await S.suggest({ text: String(req.body.text || '').slice(0, 1500) }))));
+router.get('/custom-types', mgr, wrap(async (req, res) => ok(res, await S.customTypes())));
+router.post('/custom-types', mgr, wrap(async (req, res) => ok(res, await S.saveCustomType(req.body || {}, req.user.name))));
 router.post('/clients', mgr, wrap(async (req, res) => {
   const b = req.body || {}; const email = String(b.email || '').trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) throw httpErr(400, 'valid email required');
   await S.q(`INSERT INTO task_client (email, name, company, customer_id, site_urls, auto_approve, active) VALUES (?,?,?,?,?,?,?)

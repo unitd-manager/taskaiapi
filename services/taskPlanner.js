@@ -7,9 +7,10 @@
 //   buildPlan()       estimate hours, pick employees, schedule, flag problems
 // The DB-facing loaders live in taskStore.js so this file can be unit tested alone.
 // ---------------------------------------------------------------------------
-const { SEO_TYPES, TYPE_ORDER, TYPE_KEYWORDS } = require('./taskCatalog');
+const { SEO_TYPES, REPORTING, TYPE_ORDER, TYPE_KEYWORDS, DEPENDS } = require('./taskCatalog');
 
 const HOURS_PER_DAY = Number(process.env.TASK_HOURS_PER_DAY || 6);   // productive hours per person per day
+const MAX_OPEN_HOURS = Number(process.env.TASK_MAX_OPEN_HOURS || HOURS_PER_DAY * 10);   // overload cap per person (default = 2 working weeks)
 const WORK_DAYS = (process.env.TASK_WORK_DAYS || '1,2,3,4,5,6').split(',').map(Number); // 0=Sun ... 6=Sat (default Mon-Sat)
 
 /* ----------------------------- date helpers ----------------------------- */
@@ -134,7 +135,7 @@ function mergeBrief(base, next) {
 function missingFields(brief) {
   const miss = [];
   if (!brief.site_url) miss.push('site_url');
-  if (!brief.structure && !brief.template_code && !(brief.seo_types || []).length) miss.push('seo_types');
+  if (!brief.structure && !brief.template_code && !(brief.seo_types || []).length && !(brief.custom_tasks || []).length) miss.push('seo_types');
   if (!brief.deadline) miss.push('deadline');
   return miss;
 }
@@ -150,12 +151,15 @@ const askFor = (missing) => missing.map((m) => QUESTIONS[m]).join(' ');
 const PRIORITY_NUM = { High: '1', Medium: '3', Low: '5' };
 
 function structureFromTypes(types) {
-  return TYPE_ORDER.filter((t) => types.includes(t)).map((type) => ({
+  const out = TYPE_ORDER.filter((t) => types.includes(t)).map((type) => ({
     key: type, title: SEO_TYPES[type].label, type,
     tasks: SEO_TYPES[type].tasks.map((t) => ({
       ref: t.code, title: t.title, hours: t.hours, skill: SEO_TYPES[type].skill, subtasks: (t.subtasks || []).map((s) => ({ ...s })),
     })),
   }));
+  // a multi-package engagement ends with a reporting milestone (it depends on every other task, see DEPENDS['rep-monthly'])
+  if (out.length >= 2) out.push({ key: 'reporting', title: 'Reporting & review', type: 'reporting', tasks: REPORTING.tasks.map((t) => ({ ref: t.code, title: t.title, hours: t.hours, skill: REPORTING.skill, subtasks: [] })) });
+  return out;
 }
 
 /** "AI adjusts them": deterministic adjustments from page count and notes keywords. Returns {structure, adjustments}. */
@@ -189,9 +193,18 @@ function applyAdjustments(structure, brief) {
   return { structure, adjustments };
 }
 
+/** Extra work outside the standard packages (from the AI search, the saved custom list, or a manager) -> one extra milestone. */
+function withCustom(out, brief) {
+  const have = new Set(out.structure.flatMap((m) => m.tasks.map((t) => t.ref)));
+  const custom = (brief.custom_tasks || []).filter((t) => t && t.title && !(t.code && have.has(t.code)));
+  if (custom.length) out.structure.push({ key: 'custom', title: 'Additional SEO work', type: 'custom', tasks: custom.map((t, i) => ({
+    ref: t.code || `custom-${i + 1}`, title: t.title, hours: Number(t.hours) || 4, skill: t.skill || 'onpage', description: t.why || '',
+    subtasks: (t.subtasks || []).map((s) => ({ title: s.title, hours: Number(s.hours) || 1 })) })) });
+  return out;
+}
 function structureFrom(brief) {
-  if (brief.structure) return { structure: JSON.parse(JSON.stringify(brief.structure)), adjustments: brief.adjustments || [] };
-  return applyAdjustments(structureFromTypes(brief.seo_types || []), brief);
+  if (brief.structure) return withCustom({ structure: JSON.parse(JSON.stringify(brief.structure)), adjustments: brief.adjustments || [] }, brief);
+  return withCustom(applyAdjustments(structureFromTypes(brief.seo_types || []), brief), brief);
 }
 
 /* ----------------------------- scheduling & assignment ----------------------------- */
@@ -215,7 +228,8 @@ function makeCursor(person, start) {
     }
     return { start: startDate || new Date(c.date), end: endDate || new Date(c.date) };
   };
-  return { cursor: c, consume, clone: () => { const n = makeCursor(person, start); n.cursor.date = new Date(c.date); n.cursor.used = c.used; return n; } };
+  const notBefore = (d) => { if (d && c.date < d) { c.date = new Date(d); c.used = 0; } skip(); return c; };
+  return { cursor: c, consume, notBefore, clone: () => { const n = makeCursor(person, start); n.cursor.date = new Date(c.date); n.cursor.used = c.used; return n; } };
 }
 
 function buildPlan(brief, people, now = new Date()) {
@@ -235,50 +249,93 @@ function buildPlan(brief, people, now = new Date()) {
   if (!crew.length) warnings.push('No assignable employees were found (employees need an email address). Tasks are left unassigned.');
   const anySkills = crew.some((p) => Object.keys(p.skills || {}).length);
 
-  const choose = (task) => {
+  // ---- flatten, apply hour overrides, resolve dependencies ----
+  const RANK = { High: 1, Medium: 3, Low: 5 };
+  const flat = [];
+  structure.forEach((m) => m.tasks.forEach((t) => {
+    if (removed.has(t.ref)) return;
+    if (overrides.hours && overrides.hours[t.ref] != null) {
+      const nh = Number(overrides.hours[t.ref]);
+      if (nh > 0 && t.subtasks.length) { const f = nh / (t.subtasks.reduce((a, s) => a + s.hours, 0) || nh); t.subtasks.forEach((s) => { s.hours = Math.round(s.hours * f * 4) / 4; }); }
+      if (nh > 0) t.hours = nh;
+    }
+    const subs = t.subtasks || [];
+    flat.push({ m, t, subs, hours: subs.length ? Math.round(subs.reduce((a, s) => a + s.hours, 0) * 100) / 100 : t.hours, idx: flat.length });
+  }));
+  const refs = new Set(flat.map((x) => x.t.ref));
+  const isFinal = (r) => (DEPENDS[r] || []).includes('*');
+  for (const x of flat) {
+    const d = x.t.depends_on || DEPENDS[x.t.ref] || [];
+    x.deps = d.includes('*') ? flat.map((y) => y.t.ref).filter((r) => r !== x.t.ref && !isFinal(r)) : d.filter((r) => refs.has(r) && r !== x.t.ref);
+  }
+  const byRef = new Map(flat.map((x) => [x.t.ref, x]));
+  const chainMemo = new Map();
+  const chain = (x, seen = new Set()) => {   // hours on the longest chain that still has to follow this task
+    if (chainMemo.has(x.t.ref)) return chainMemo.get(x.t.ref);
+    if (seen.has(x.t.ref)) return x.hours; seen.add(x.t.ref);
+    const nxt = flat.filter((y) => y.deps.includes(x.t.ref));
+    const v = x.hours + (nxt.length ? Math.max(...nxt.map((y) => chain(y, seen))) : 0);
+    chainMemo.set(x.t.ref, v); return v;
+  };
+
+  const flagged = { overload: 0, noSkillCapacity: 0 };
+  const choose = (x, earliest) => {
+    const task = { ...x.t, hours: x.hours };
     if (overrides.assign && overrides.assign[task.ref]) {
       const forced = crew.find((p) => Number(p.id) === Number(overrides.assign[task.ref]));
       if (forced) return forced;
     }
     if (!crew.length) return null;
+    // 1) people who hold the skill (if anyone does), 2) who still have room under the overload cap, 3) earliest finish + lightest queue.
+    const queued = (p) => (p.load_hours || 0) + p.assigned;
     let pool = crew;
-    if (anySkills) { const skilled = crew.filter((p) => (p.skills || {})[task.skill]); if (skilled.length) pool = skilled; }
+    // skill holders first, but not if one of them is already well ahead of the team (keeps work spread across everyone)
+    const avg = crew.reduce((a, p) => a + queued(p), 0) / crew.length;
+    const crowded = (p) => queued(p) + task.hours > Math.max(HOURS_PER_DAY * 2, avg * 1.5 + HOURS_PER_DAY);
+    const skilled = anySkills ? crew.filter((p) => ((p.skills || {})[task.skill] || 0) > 0 && !crowded(p)) : [];
+    if (skilled.length) pool = skilled;
+    const room = (p) => queued(p) + task.hours <= MAX_OPEN_HOURS;
+    if (!pool.some(room)) {
+      const anyRoom = crew.filter(room);
+      if (anyRoom.length) { pool = anyRoom; flagged.noSkillCapacity++; } else flagged.overload++;
+    } else pool = pool.filter(room);
     let best = null; let bestScore = Infinity;
     for (const p of pool) {
-      const probe = p.cal.clone().consume(task.hours);
-      const days = (probe.end - startDate) / 86400000;
-      const score = days - ((p.skills || {})[task.skill] || 3) * 0.3 + p.assigned * 0.001;
+      const probe = p.cal.clone(); probe.notBefore(earliest); const w = probe.consume(task.hours);
+      const days = (w.end - startDate) / 86400000;
+      const level = (p.skills || {})[task.skill] || (Object.keys(p.skills || {}).length ? 1.5 : 2);
+      const score = days + (queued(p) / HOURS_PER_DAY) * 0.5 - level * 0.25 + p.assigned * 0.001;
       if (score < bestScore) { best = p; bestScore = score; }
     }
     return best;
   };
 
+  // ---- schedule: dependency order, then priority, then the longest remaining chain (critical path first) ----
+  const done = new Map(); const left = new Set(flat.map((x) => x.idx));
+  const rank = (x) => RANK[x.t.priority || priority] || 3;
+  while (left.size) {
+    let ready = flat.filter((x) => left.has(x.idx) && x.deps.every((r) => done.has(r)));
+    if (!ready.length) { warnings.push('Circular task dependency found; ignoring it for the remaining tasks.'); ready = flat.filter((x) => left.has(x.idx)); }
+    ready.sort((a, b) => rank(a) - rank(b) || chain(b) - chain(a) || a.idx - b.idx);
+    const x = ready[0]; left.delete(x.idx);
+    const earliestDep = x.deps.map((r) => done.get(r)).filter(Boolean).map((o) => nextWorkDay(addDays(fromIso(o.end_date), 1))).sort((a, b) => b - a)[0] || startDate;
+    const person = choose(x, earliestDep);
+    if (person) person.cal.notBefore(earliestDep);
+    const schedule = (h) => (person ? person.cal.consume(h) : { start: earliestDep, end: earliestDep });
+    let tStart = null; let tEnd = null; const outSubs = [];
+    if (x.subs.length) {
+      for (const s of x.subs) { const w = schedule(s.hours); outSubs.push({ title: s.title, hours: s.hours, start_date: iso(w.start), end_date: iso(w.end) }); if (!tStart) tStart = w.start; tEnd = w.end; }
+    } else { const w = schedule(x.hours); tStart = w.start; tEnd = w.end; }
+    if (person) person.assigned += x.hours;
+    done.set(x.t.ref, {
+      ref: x.t.ref, title: x.t.title, description: x.t.description || '', hours: x.hours, skill: x.t.skill,
+      priority: x.t.priority || priority, employee_id: person ? person.id : null, employee_name: person ? person.name : null,
+      start_date: iso(tStart), end_date: iso(tEnd), subtasks: outSubs, source_note: x.t.source_note || '', depends_on: x.deps.slice(),
+    });
+  }
   const milestones = [];
   for (const m of structure) {
-    const tasks = [];
-    for (const t of m.tasks) {
-      if (removed.has(t.ref)) continue;
-      if (overrides.hours && overrides.hours[t.ref] != null) {
-        const nh = Number(overrides.hours[t.ref]);
-        if (nh > 0 && t.subtasks.length) { const f = nh / (t.subtasks.reduce((a, s) => a + s.hours, 0) || nh); t.subtasks.forEach((s) => { s.hours = Math.round(s.hours * f * 4) / 4; }); }
-        if (nh > 0) t.hours = nh;
-      }
-      const subs = t.subtasks || [];
-      const totalHours = subs.length ? Math.round(subs.reduce((a, s) => a + s.hours, 0) * 100) / 100 : t.hours;
-      const person = choose({ ...t, hours: totalHours });
-      let tStart = null; let tEnd = null;
-      const outSubs = [];
-      const schedule = (h) => (person ? person.cal.consume(h) : { start: startDate, end: startDate });
-      if (subs.length) {
-        for (const s of subs) { const w = schedule(s.hours); outSubs.push({ title: s.title, hours: s.hours, start_date: iso(w.start), end_date: iso(w.end) }); if (!tStart) tStart = w.start; tEnd = w.end; }
-      } else { const w = schedule(totalHours); tStart = w.start; tEnd = w.end; }
-      if (person) person.assigned += totalHours;
-      tasks.push({
-        ref: t.ref, title: t.title, description: t.description || '', hours: totalHours, skill: t.skill,
-        priority: t.priority || priority, employee_id: person ? person.id : null, employee_name: person ? person.name : null,
-        start_date: iso(tStart), end_date: iso(tEnd), subtasks: outSubs, source_note: t.source_note || '',
-      });
-    }
+    const tasks = flat.filter((x) => x.m === m).map((x) => done.get(x.t.ref));
     if (!tasks.length) continue;
     milestones.push({
       key: m.key, title: m.title, type: m.type,
@@ -288,12 +345,33 @@ function buildPlan(brief, people, now = new Date()) {
 
   const allTasks = milestones.flatMap((m) => m.tasks);
   const lastEnd = allTasks.map((t) => t.end_date).sort().slice(-1)[0] || iso(startDate);
-  if (deadline && lastEnd > iso(deadline)) {
-    const late = allTasks.filter((t) => t.end_date > iso(deadline)).length;
-    warnings.push(`${late} task(s) would finish after the ${iso(deadline)} deadline (last one ends ${lastEnd}). Reassign work, cut tasks, or move the deadline.`);
+  const suggestions = [];
+  const dlIso = deadline ? iso(deadline) : null;
+  if (dlIso) {
+    // per-task slack and automatic priority: anything finishing within 2 days of the deadline (or after it) becomes High
+    for (const t of allTasks) {
+      t.slack_days = Math.round((fromIso(dlIso) - fromIso(t.end_date)) / 86400000);
+      if (t.slack_days <= 2 && t.priority !== 'High') { t.priority = 'High'; t.priority_reason = t.slack_days < 0 ? 'would miss the deadline' : 'close to the deadline'; }
+    }
   }
+  // critical dependency chain: from the last-finishing task back through its latest-finishing dependency
+  const byRefOut = new Map(allTasks.map((t) => [t.ref, t]));
+  let cur = allTasks.filter((t) => t.end_date === lastEnd)[0];
+  while (cur) { cur.critical = true; const prev = (cur.depends_on || []).map((r) => byRefOut.get(r)).filter(Boolean).sort((a, b) => (a.end_date < b.end_date ? 1 : -1))[0]; cur = prev && !prev.critical ? prev : null; }
+  if (dlIso && lastEnd > dlIso) {
+    const late = allTasks.filter((t) => t.end_date > dlIso);
+    const over = Math.round((fromIso(lastEnd) - fromIso(dlIso)) / 86400000);
+    warnings.push(`${late.length} task(s) would finish after the ${dlIso} deadline (last one ends ${lastEnd}). Reassign work, cut tasks, or move the deadline.`);
+    suggestions.push(`Move the deadline to ${lastEnd} (${over} day(s) later).`);
+    const lowHours = allTasks.filter((t) => t.priority === 'Low').reduce((a, t) => a + t.hours, 0);
+    if (lowHours) suggestions.push(`Drop or postpone the Low-priority tasks (${lowHours} h) to recover about ${Math.ceil(lowHours / HOURS_PER_DAY / Math.max(1, crew.length))} day(s).`);
+    const lateHours = late.reduce((a, t) => a + t.hours, 0);
+    suggestions.push(`Add ${Math.max(1, Math.ceil(lateHours / (HOURS_PER_DAY * Math.max(1, Math.round((fromIso(dlIso) - startDate) / 86400000)))))} more person(s) to the project team, or approve overtime.`);
+  }
+  if (flagged.overload) warnings.push(`${flagged.overload} task(s) went to people who are already above the ${MAX_OPEN_HOURS} h workload cap. Nobody had spare capacity.`);
+  if (flagged.noSkillCapacity) warnings.push(`${flagged.noSkillCapacity} task(s) went to someone without the matching skill because every skilled person was at capacity.`);
   if (anySkills) {
-    const noSkill = allTasks.filter((t) => t.employee_id && !crew.find((p) => p.id === t.employee_id && (p.skills || {})[t.skill]));
+    const noSkill = allTasks.filter((t) => t.employee_id && crew.find((p) => p.id === t.employee_id && Object.keys(p.skills || {}).length && !(p.skills || {})[t.skill]));
     if (noSkill.length) warnings.push(`${noSkill.length} task(s) went to someone without the matching skill tag.`);
   }
 
@@ -313,11 +391,11 @@ function buildPlan(brief, people, now = new Date()) {
       subtasks: allTasks.reduce((a, t) => a + t.subtasks.length, 0), finishes: lastEnd,
       people: Object.values(byPerson).map((p) => ({ ...p, hours: Math.round(p.hours * 100) / 100 })),
     },
-    adjustments, warnings,
+    adjustments, warnings, suggestions,
   };
 }
 
 module.exports = {
-  HOURS_PER_DAY, PRIORITY_NUM, parseDate, parseSite, parseTypes, parsePriority, parseBrief, mergeBrief, missingFields, askFor,
+  HOURS_PER_DAY, MAX_OPEN_HOURS, PRIORITY_NUM, parseDate, parseSite, parseTypes, parsePriority, parseBrief, mergeBrief, missingFields, askFor,
   structureFrom, applyAdjustments, buildPlan, iso, fromIso, addDays, hostOf, normalizeUrl,
 };

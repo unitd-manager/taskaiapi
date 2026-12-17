@@ -114,4 +114,63 @@ const TYPE_KEYWORDS = {
   local: ['local seo', 'local', 'google business', 'gbp', 'google maps', 'citations', 'near me'],
 };
 
-module.exports = { SEO_TYPES, REPORTING, TYPE_ORDER, TYPE_KEYWORDS };
+// Task-level matching: a client who types "keyword optimization" gets the matching task(s), not the whole On-page package.
+const TASK_KEYWORDS = {
+  'tech-crawl': ['crawl', 'crawling', 'indexation', 'indexing', 'index coverage', 'not indexed', 'site audit', 'technical audit'],
+  'tech-speed': ['speed', 'core web vitals', 'page speed', 'pagespeed', 'lcp', 'slow site', 'load time', 'site performance'],
+  'tech-sitemap': ['sitemap', 'robots.txt', 'robots'],
+  'tech-schema': ['schema', 'structured data', 'rich result', 'rich snippet', 'json-ld'],
+  'tech-redirects': ['redirect', '404', 'broken link', 'broken page', 'canonical'],
+  'tech-mobile': ['mobile usability', 'mobile friendly', 'mobile-friendly', 'https', 'ssl'],
+  'op-keywords': ['keyword', 'keywords', 'search terms', 'keyword research', 'keyword mapping', 'keyword optimization', 'keyword optimisation', 'target keywords'],
+  'op-meta': ['meta', 'meta tags', 'title tag', 'title tags', 'meta description', 'meta descriptions', 'page titles'],
+  'op-headings': ['heading', 'headings', 'h1', 'h2', 'on-page content', 'content tuning'],
+  'op-links': ['internal link', 'internal links', 'internal linking'],
+  'op-images': ['alt text', 'image optimization', 'image optimisation', 'compress images', 'image compression'],
+  'ct-gap': ['content gap', 'competitor content', 'content analysis'],
+  'ct-calendar': ['content calendar', 'editorial calendar', 'content plan'],
+  'ct-pillar': ['pillar page', 'pillar pages', 'service page', 'service pages', 'landing page copy'],
+  'ct-blog': ['blog', 'blogs', 'blog post', 'blog posts', 'article', 'articles'],
+  'bl-analysis': ['backlink audit', 'backlink analysis', 'backlink profile', 'link profile', 'competitor links', 'competitor backlinks'],
+  'bl-toxic': ['toxic', 'disavow', 'spam links', 'bad links'],
+  'bl-directories': ['directory', 'directories', 'directory submission', 'directory submissions', 'citation submission'],
+  'bl-outreach': ['guest post', 'guest posts', 'guest posting', 'outreach', 'link building', 'link-building'],
+  'lc-gbp': ['google business', 'google my business', 'gbp', 'business profile'],
+  'lc-citations': ['nap', 'citations', 'citation cleanup', 'citation clean-up'],
+  'lc-reviews': ['review generation', 'get reviews', 'more reviews', 'reviews'],
+  'lc-pages': ['local landing', 'location page', 'location pages', 'city pages'],
+  'rep-monthly': ['monthly report', 'ranking report', 'rankings report', 'traffic report', 'seo report'],
+};
+const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const ALL_TASKS = [...Object.values(SEO_TYPES).flatMap((t) => t.tasks.map((x) => ({ ...x, skill: t.skill }))), ...(REPORTING.tasks || []).map((x) => ({ ...x, skill: REPORTING.skill || 'onpage' }))];
+const BY_CODE = new Map(ALL_TASKS.map((t) => [t.code, t]));
+/** True when the text asks for a whole engagement ("full SEO", "complete SEO package", "monthly SEO"), not for specific work. */
+function wantsWholePackage(text) {
+  const t = String(text || '').toLowerCase();
+  return /\b(full|complete|entire|whole|end[- ]to[- ]end|all[- ]round|360)\b[^.]{0,25}\bseo\b/.test(t) || /\bseo\b[^.]{0,12}\b(package|retainer|service)\b/.test(t) || /\bmonthly seo\b/.test(t);
+}
+const PREFIX_TYPE = { tech: 'technical', op: 'onpage', ct: 'content', bl: 'backlinks', lc: 'local' };
+const typeOfCode = (code) => PREFIX_TYPE[String(code).split('-')[0]] || null;
+/** Free text -> the individual catalog tasks it asks for (empty when it names none). */
+function matchTasks(text) {
+  const low = String(text || '').toLowerCase(); if (low.length < 3) return [];
+  const out = [];
+  for (const [code, words] of Object.entries(TASK_KEYWORDS)) {
+    const hit = words.some((w) => new RegExp(`(^|[^a-z0-9])${esc(w)}(s|es)?($|[^a-z0-9])`).test(low));
+    const t = BY_CODE.get(code); if (hit && t) out.push({ code, title: t.title, skill: t.skill, hours: t.hours, subtasks: (t.subtasks || []).map((x) => ({ ...x })), why: 'Matches what you asked for' });
+  }
+  return out.slice(0, 8);
+}
+
+// Task dependencies: a task cannot start before the tasks it depends on are finished.
+// Keyed by task code; a dependency that is not part of the plan is ignored. '*' = every other task (the final report).
+const DEPENDS = {
+  'tech-speed': ['tech-crawl'], 'tech-schema': ['tech-crawl'], 'tech-redirects': ['tech-crawl'], 'tech-sitemap': ['tech-crawl'],
+  'op-meta': ['op-keywords'], 'op-headings': ['op-keywords'], 'op-links': ['op-keywords'], 'op-images': ['op-keywords'], 'adj-ecom': ['op-keywords'],
+  'ct-gap': ['op-keywords'], 'ct-calendar': ['op-keywords'], 'ct-pillar': ['op-keywords', 'ct-gap'], 'ct-blog': ['op-keywords'],
+  'bl-toxic': ['bl-analysis'], 'bl-outreach': ['bl-analysis'], 'bl-directories': ['bl-analysis'],
+  'lc-citations': ['lc-gbp'], 'lc-reviews': ['lc-gbp'], 'lc-pages': ['lc-gbp'],
+  'rep-monthly': ['*'],
+};
+
+module.exports = { SEO_TYPES, REPORTING, TYPE_ORDER, TYPE_KEYWORDS, DEPENDS, TASK_KEYWORDS, BY_CODE, matchTasks, wantsWholePackage, typeOfCode };
