@@ -33,6 +33,10 @@ app.use(
   })
 );
 
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 const project = require("./routes/project.js");
 const Arouter = require("./routes/attachment.js");
 const Auth = require("./routes/auth.js");

@@ -36,9 +36,12 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-
  <div class="chips" id="quick"></div></section>
 
 <section id="t-form" class="card" hidden>
- <label>Website</label><input id="f-site" placeholder="example.com"><label>What do you need?</label><div class="chk" id="f-types"></div>
+ <label>Website</label><input id="f-site" placeholder="example.com"><label>Describe what you need <span class="note">(optional)</span></label><div class="row"><textarea id="f-req" rows="2" placeholder="e.g. keyword optimization, schema markup for product pages, fix broken links"></textarea><button class="mic" data-for="f-req">🎤</button></div><div class="note">Type it and we plan only the matching tasks. Or tick a full package below.</div><label>Full packages</label><div class="chk" id="f-types"></div>
  <div class="row"><div><label>Deadline</label><input type="date" id="f-date"></div><div><label>Priority</label><select id="f-pri"><option>Medium</option><option>High</option><option>Low</option></select></div></div>
  <label>Notes</label><div class="row"><textarea id="f-notes" rows="2" placeholder="Anything we should know (pages, products, competitors)"></textarea><button class="mic" data-for="f-notes">🎤</button></div>
+ <label>Need something else? Describe it <span class="note" id="ai-tag"></span></label>
+ <div class="row"><input id="ai-q" placeholder="e.g. schema markup for product pages, Google Business Profile"><button class="btn ghost" id="ai-go">Find tasks</button></div>
+ <div id="ai-res" class="note"></div><div class="chk" id="f-saved"></div>
  <p><button class="btn" id="f-go">Build my plan</button></p></section>
 
 <section id="t-tpl" class="card" hidden><div id="tpls"></div>
@@ -59,7 +62,7 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-
 </main>
 <script>
 const $=s=>document.querySelector(s),T0={chat:'Chat',form:'Form',tpl:'Packages',audit:'Upload audit',mail:'Email us',mine:'My requests'};
-let TOK=sessionStorage.getItem('t')||'',cur=null,tplSel=null,ME=null;
+let TOK=sessionStorage.getItem('t')||'',cur=null,tplSel=null,ME=null,AI=[];
 const m=location.hash.match(/t=([^&]+)/);if(m){TOK=decodeURIComponent(m[1]);sessionStorage.setItem('t',TOK);history.replaceState(null,'',location.pathname)}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(p,o={}){const h={'X-Client-Token':TOK};if(o.json){h['Content-Type']='application/json';o.body=JSON.stringify(o.json)}
@@ -93,7 +96,13 @@ function mic(btn){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
  bubble('ai','Hi! Tell me what you need — site, type of SEO work and deadline. You can also tap the mic.');
  $('#send').onclick=()=>chat($('#msg').value.trim());$('#msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();chat($('#msg').value.trim())}};
  const go=(btn,path,json)=>btn.onclick=async()=>{busy(btn,1);$('#err').textContent='';try{const o=await api(path,{json:json()});if(o.status==='needs_info')fail('Missing: '+o.missing.join(', ').replace(/_/g,' '));showPlan(o)}catch(x){fail(x)}busy(btn,0)};
- go($('#f-go'),'form',()=>({site_url:$('#f-site').value,seo_types:[...document.querySelectorAll('#f-types input:checked')].map(i=>i.value),deadline:$('#f-date').value,priority:$('#f-pri').value,notes:$('#f-notes').value}));
+ go($('#f-go'),'form',()=>({site_url:$('#f-site').value,seo_types:[...document.querySelectorAll('#f-types input:checked')].map(i=>i.value),deadline:$('#f-date').value,priority:$('#f-pri').value,notes:$('#f-notes').value,requirement:$('#f-req').value,
+  custom_tasks:[...document.querySelectorAll('.ai-t:checked')].map(i=>AI[+i.dataset.i]),custom_codes:[...document.querySelectorAll('#f-saved input:checked')].map(i=>i.value)}));
+ $('#f-saved').innerHTML=ME.custom_types.map(t=>`<label><input type="checkbox" value="${esc(t.code)}">${esc(t.label)} (${t.hours}h)</label>`).join('');
+ $('#ai-tag').textContent=ME.ai_search==='ai'?'(AI search)':'(keyword search)';
+ $('#ai-go').onclick=async e=>{const q=$('#ai-q').value.trim();if(!q)return;busy(e.target,1);$('#err').textContent='';
+  try{const r=await api('suggest',{json:{text:q}});AI=r.tasks;r.types.forEach(k=>{const c=document.querySelector('#f-types input[value="'+k+'"]');if(c)c.checked=true});
+   $('#ai-res').innerHTML=(r.types.length?'Added packages: '+r.types.map(esc).join(', ')+'<br>':'')+(r.tasks.length?r.tasks.map((t,i)=>`<label style="display:block;margin:6px 0;color:var(--tx)"><input type="checkbox" class="ai-t" data-i="${i}" checked style="width:auto"> <b>${esc(t.title)}</b> <span class="note">${esc(t.skill)} · ${t.hours}h${t.why?' — '+esc(t.why):''}</span></label>`).join(''):(r.types.length?'':'No match found. Describe it in a different way, or add it as a note and your manager will plan it.'))}catch(x){fail(x)}busy(e.target,0)};
  go($('#p-go'),'template',()=>({template_code:tplSel,site_url:$('#p-site').value,deadline:$('#p-date').value,pages:$('#p-pages').value}));
  $('#a-go').onclick=async e=>{const f=$('#a-file').files[0];if(!f)return fail('Choose a CSV or PDF file');busy(e.target,1);$('#err').textContent='';const fd=new FormData();fd.append('file',f);fd.append('site_url',$('#a-site').value);fd.append('deadline',$('#a-date').value);
   try{const r=await fetch('client/audit',{method:'POST',headers:{'X-Client-Token':TOK},body:fd});const j=await r.json();if(!r.ok)throw new Error(j.data);showPlan(j.data)}catch(x){fail(x)}busy(e.target,0)};

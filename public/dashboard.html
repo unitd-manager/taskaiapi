@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manager Dashboard · Unitd Technologies</title>
+<style>
+:root{--bg1:#e6ecf7;--bg2:#f7f9fd;--card:#fff;--ink:#101b33;--mute:#5d6a82;--line:#e1e6f0;--nav:#0f2540;--blue:#2457e6;--green:#0f9a80;--amber:#e08f12;--red:#d03636;--violet:#7650dc;--grey:#a3aec2;--track:#dfe5f1;--chip:#edf1f8;--sh:rgba(16,38,80,.28);
+padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg1:#080f1d;--bg2:#0d172b;--card:#14203a;--ink:#eaf0fb;--mute:#97a6c0;--line:#243453;--nav:#0a1a30;--blue:#5b8cff;--green:#2cc5a6;--amber:#f0a73a;--red:#f07272;--violet:#a58bf2;--grey:#5f6f8c;--track:#1b2944;--chip:#1c2a47;--sh:rgba(0,0,0,.6)}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,var(--bg1),var(--bg2)) fixed;min-height:100vh}
+nav{background:linear-gradient(180deg,#143156,var(--nav));color:#fff;display:flex;align-items:center;gap:10px;padding:14px 28px;box-shadow:0 6px 0 rgba(0,0,0,.18),0 14px 28px -10px var(--sh);position:relative;z-index:2}
+nav b{font-size:18px}nav .sub{opacity:.7}nav .me{margin-left:auto;display:flex;align-items:center;gap:12px;opacity:.95}
+.av{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#5b8cff,#27508f);display:grid;place-items:center;font-weight:600;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+main{max-width:1280px;margin:0 auto;padding:26px 20px 56px}
+header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+h1{margin:0;font-size:30px;text-shadow:0 2px 0 rgba(255,255,255,.5)}h1+p{margin:4px 0 0;color:var(--mute)}
+button,select{font:inherit;border-radius:10px;padding:10px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer;font-weight:600;box-shadow:0 3px 0 var(--line),0 8px 14px -8px var(--sh);transition:transform .12s}button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.out{border-color:var(--blue);color:var(--blue)}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:18px;padding:14px 16px}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.filters select{min-width:150px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink)}
+.grid{display:grid;gap:18px;margin-bottom:18px;perspective:1400px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.card{background:linear-gradient(160deg,var(--card),color-mix(in srgb,var(--card) 88%,var(--blue)));border:1px solid var(--line);border-radius:18px;padding:20px 22px;
+box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 6px 0 -1px var(--line),0 22px 30px -16px var(--sh);transform:perspective(1100px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease,box-shadow .18s;will-change:transform}
+.card:hover{box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 10px 0 -1px var(--line),0 32px 38px -16px var(--sh)}
+.k{border-top:5px solid var(--kc,var(--blue))}
+.k small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.k strong{display:block;font-size:38px;margin:6px 0 2px;text-shadow:0 3px 0 rgba(0,0,0,.12)}.k span{color:var(--mute);font-size:14px}
+h2{font-size:18px;margin:0}.card>p{margin:2px 0 16px;color:var(--mute);font-size:14px}
+.two{grid-template-columns:1.35fr 1fr}.three{grid-template-columns:repeat(3,1fr)}
+@media(max-width:960px){.two,.three{grid-template-columns:1fr}}
+.hd{display:flex;justify-content:space-between;align-items:baseline}.hd span{color:var(--blue);font-weight:600}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}
+th{text-align:left;font-size:12px;color:var(--mute);letter-spacing:.05em;text-transform:uppercase;padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:12px 6px;border-bottom:1px solid var(--line)}td small{display:block;color:var(--mute)}
+.chip{background:var(--chip);border-radius:20px;padding:3px 10px;font-size:13px;font-weight:500;box-shadow:0 2px 0 var(--line)}
+.row{display:grid;grid-template-columns:110px 1fr 70px;gap:14px;align-items:center;margin:14px 0}
+.row.u{grid-template-columns:90px 1fr 100px}.row span:last-child{text-align:right;font-weight:500}
+/* 3D extruded bars */
+.bar{height:14px;background:var(--track);border-radius:9px;box-shadow:inset 0 3px 5px rgba(0,0,0,.2)}
+.bar i,.stack i{display:block;height:100%;background-image:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0) 55%,rgba(0,0,0,.2));box-shadow:0 4px 0 rgba(0,0,0,.3),0 9px 12px -3px rgba(0,0,0,.28);transform:translateY(-2px)}
+.bar i{border-radius:9px}
+.stack{display:flex;height:22px;border-radius:10px;margin:6px 0 16px;background:var(--track);box-shadow:inset 0 3px 5px rgba(0,0,0,.2)}
+.stack i:first-child{border-radius:10px 0 0 10px}.stack i:last-child{border-radius:0 10px 10px 0}
+.leg{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.foot{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.warn{color:var(--red);font-weight:600;margin-top:12px}
+/* 3D donut */
+.donut{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.pie{position:relative;width:180px;height:140px;perspective:620px;flex:none}
+.stage{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(58deg) translateZ(0)}
+.stage i{position:absolute;inset:0;border-radius:50%;background:var(--g);-webkit-mask:radial-gradient(circle,transparent 33%,#000 34%);mask:radial-gradient(circle,transparent 33%,#000 34%)}
+.ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center;transform:translateY(-10px)}.ctr b{font-size:28px;line-height:1}.ctr span{font-size:12px;color:var(--mute)}
+/* 3D columns */
+.vol{display:flex;align-items:flex-end;gap:10px;height:170px;padding:12px 8px 0;border-bottom:2px solid var(--line)}
+.vol i{flex:1;position:relative;background:linear-gradient(90deg,var(--blue),color-mix(in srgb,var(--blue) 70%,#000));margin-right:7px;min-width:5px;border-radius:2px 2px 0 0}
+.vol i::before{content:"";position:absolute;left:0;top:-7px;width:100%;height:7px;background:var(--blue);filter:brightness(1.35);transform:skewX(-45deg);transform-origin:bottom left}
+.vol i::after{content:"";position:absolute;right:-7px;top:0;width:7px;height:100%;background:var(--blue);filter:brightness(.62);transform:skewY(-45deg);transform-origin:top left}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+.act div{padding:10px 0;border-bottom:1px solid var(--line)}.act span{color:var(--mute)}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mini div{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card);box-shadow:0 5px 0 -1px var(--line),0 14px 18px -12px var(--sh)}
+.mini small{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);font-weight:600}.mini b{display:block;font-size:28px;margin-top:4px}
+.err{margin:40px auto;max-width:560px;text-align:center;color:var(--red)}[hidden]{display:none!important}
+.st{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;font-weight:700;color:#fff}.st.available{background:var(--green)}.st.busy{background:var(--amber)}.st.overloaded{background:var(--red)}.st.on_leave{background:var(--violet)}
+.lv{font-size:11px;font-weight:700;text-transform:uppercase;border-radius:8px;padding:1px 7px;color:#fff;margin-right:6px}.lv.high{background:var(--red)}.lv.medium{background:var(--amber)}.lv.low{background:var(--grey)}
+.li{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}.li small{display:block;color:var(--mute)}.ask{display:flex;gap:8px;margin-top:12px}.ask input{flex:1;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#ai-ans{white-space:pre-wrap;margin-top:10px;color:var(--ink)}.tm{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:4px 0}.tm i{display:block;height:100%}
+@media (prefers-reduced-motion:reduce){.card{transition:none;transform:none!important}}
+@media print{.filters,button{display:none}.card{box-shadow:none;transform:none}}
+</style>
+</head>
+<body>
+<nav><b>Unitd Technologies</b><span class="sub">SEO Task Management</span><div class="me">Manager view <div class="av">M</div></div></nav>
+<main>
+<div class="err" id="err" hidden></div>
+<div id="app" hidden>
+<header class="top"><div><h1>Manager Dashboard</h1><p id="sub">Loading…</p></div><button class="out" onclick="window.print()">Export report</button></header>
+<div class="card filters" id="fl">
+<label>Period<select id="f-days"><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label>
+<label>Channel<select id="f-source"><option value="">All channels</option><option value="chat">Chat</option><option value="form">Form</option><option value="template">Package</option><option value="audit">Audit upload</option><option value="email">Email</option></select></label>
+<label>Client<select id="f-client"><option value="">All clients</option></select></label>
+<label>Team member<select id="f-employee"><option value="">Everyone</option></select></label>
+<button id="f-reset" type="button">Reset</button>
+</div>
+<section class="grid kpis" id="kpis"></section>
+<section class="grid two">
+<div class="card"><div class="hd"><h2>Approval queue</h2><span id="qn"></span></div><p>Client proposals awaiting a decision</p>
+<div class="scroll"><table><thead><tr><th>Proposal</th><th>Client / website</th><th>Channel</th><th>Scope</th><th>Waiting</th></tr></thead><tbody id="q"></tbody></table></div></div>
+<div class="card"><h2>Workflow stages</h2><p>Items by current stage</p><div id="pipe"></div><div class="foot" id="conv"></div></div>
+</section>
+<section class="grid three">
+<div class="card"><h2>Resource utilisation</h2><p>Planned hours vs capacity · next 2 weeks</p><div id="res"></div><div class="warn" id="warn"></div></div>
+<div class="card"><h2>Task status &amp; acceptance</h2><p>Tasks in the selected proposals</p><div class="stack" id="ts"></div><div class="leg" id="tl"></div>
+<h2 style="margin-top:26px">Assignee response</h2><p>Accept / Decline / Awaiting</p><div class="stack" id="rs"></div><div id="rl"></div></div>
+<div class="card"><h2>Intake channels</h2><p>How clients raise proposals</p><div class="donut" id="don"></div></div>
+</section>
+<section class="grid three">
+<div class="card"><h2>Intake volume</h2><p id="vt">New proposals per day</p><div class="vol" id="vol"></div><div class="axis"><span id="v0"></span><span id="v1"></span></div></div>
+<div class="card"><h2>Recent activity</h2><p>Audit trail</p><div class="act" id="act"></div></div>
+<div class="card"><h2>Notification health</h2><p>Email delivery · selected period</p><div class="mini" id="mail"></div><div style="margin-top:14px;color:var(--mute);font-size:14px">Auto-refresh every 60 s</div></div>
+</section>
+<section class="grid" id="ai-sec" hidden><div class="card"><div class="hd"><h2>AI project manager</h2><span id="ai-src"></span></div><p id="ai-sum" style="color:var(--ink)"></p>
+<div class="grid two" style="margin:14px 0 0"><div><h2 style="font-size:16px">Delay &amp; risk prediction</h2><div id="ai-risk"></div></div><div><h2 style="font-size:16px">Recommended actions</h2><div id="ai-rec"></div><h2 style="font-size:16px;margin-top:16px">Bottlenecks</h2><div id="ai-bn"></div></div></div>
+<div class="ask"><input id="ai-q" maxlength="300" placeholder="Ask: who is overloaded? which project will slip? what is due this week?"><button id="ai-go" type="button">Ask</button></div><div id="ai-ans"></div></div></section>
+<section class="grid three" id="mg-sec" hidden>
+<div class="card"><h2>Team availability</h2><p>Available · busy · overloaded · on leave (all PMS work, next 2 weeks)</p><div id="av"></div></div>
+<div class="card"><h2>Overdue tasks</h2><p>Open AI-intake tasks past their end date</p><div id="od"></div></div>
+<div class="card"><h2>Upcoming deadlines</h2><p>Next 7 days</p><div id="up"></div></div>
+</section>
+<section class="grid two" id="pj-sec" hidden>
+<div class="card"><h2>Project timeline &amp; forecast</h2><p>Progress, planned vs predicted finish</p><div id="pj"></div></div>
+<div class="card"><h2>Milestones</h2><p>Next open milestones</p><div id="ms"></div></div>
+</section>
+<section class="grid" id="pf-sec" hidden><div class="card"><h2>Team performance</h2><p>Last 30 days</p><div class="scroll"><table><thead><tr><th>Employee</th><th>Done</th><th>On time</th><th>Open</th><th>Overdue</th><th>Acceptance</th></tr></thead><tbody id="pf"></tbody></table></div></div></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const m=location.hash.match(/t=([^&]+)/);if(m){sessionStorage.setItem('dt',decodeURIComponent(m[1]));history.replaceState(null,'',location.pathname)}
+let F=Object.assign({days:'14',source:'',client:'',employee:''},JSON.parse(sessionStorage.getItem('df')||'{}')),filled=false;
+const CH={chat:'Chat',form:'Form',template:'Package',audit:'Audit upload',email:'Email'},CC={chat:'var(--blue)',form:'var(--green)',template:'var(--amber)',audit:'var(--violet)',email:'var(--red)'};
+const ago=t=>{const s=(Date.now()-new Date(String(t).replace(' ','T')).getTime())/60000;return s<1?'just now':s<60?Math.round(s)+' min':s<1440?Math.round(s/60)+' hours':Math.round(s/1440)+' days'};
+const EV={created:'submitted',assigned:'was assigned',accepted:'accepted',rejected:'declined',help:'asked for help on',in_progress:'started',completed:'completed',blocked:'blocked',reminded:'was reminded about',escalated:'escalated',approved:'approved',reassigned:'reassigned automatically:'};
+const stack=a=>a.map(([v,c])=>`<i style="flex:${v};background-color:${c}"></i>`).join('');
+const bar=(w,c)=>`<div class="bar"><i style="width:${w}%;background-color:${c}"></i></div>`;
+async function load(){try{const qs=new URLSearchParams(Object.entries(F).filter(([,v])=>v)).toString();
+ const r=await fetch('dash/data?'+qs,{headers:{'X-Dash-Token':sessionStorage.getItem('dt')||''}});const j=await r.json();if(!r.ok)throw new Error(j.data||'Error');draw(j.data)}
+ catch(e){$('app').hidden=true;$('err').hidden=false;$('err').innerHTML='<h2>'+esc(e.message)+'</h2><p>Ask for a new dashboard link (node dashlink.js).</p>'}}
+function fillFilters(o){if(filled)return;filled=true;
+ $('f-client').innerHTML='<option value="">All clients</option>'+o.clients.map(c=>`<option value="${c.id}">${esc(c.label)}</option>`).join('');
+ $('f-employee').innerHTML='<option value="">Everyone</option>'+o.employees.map(c=>`<option value="${c.id}">${esc(c.label)}</option>`).join('');
+ for(const k of ['days','source','client','employee']){const el=$('f-'+k);el.value=F[k];el.onchange=()=>{F[k]=el.value;sessionStorage.setItem('df',JSON.stringify(F));load()}}
+ $('f-reset').onclick=()=>{F={days:'14',source:'',client:'',employee:''};sessionStorage.removeItem('df');for(const k in F)$('f-'+k).value=F[k];load()}}
+function draw(d){$('err').hidden=true;$('app').hidden=false;fillFilters(d.options);drawInsights(d.insights);
+ const rq=d.requests,tk=d.tasks,pj=d.projects,sum=Object.values(rq).reduce((a,b)=>a+b,0),old=d.queue[0];
+ $('sub').textContent='Proposals, approvals, delivery and team capacity · '+sum+' proposals in view · Updated '+new Date(d.generated_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ const K=(l,v,s,c)=>`<div class="card k" style="--kc:var(--${c||'blue'})"><small>${l}</small><strong${c?` style="color:var(--${c})"`:''}>${v}</strong><span>${s}</span></div>`;
+ $('kpis').innerHTML=K('Pending approval',rq.submitted||0,old?'Oldest waiting '+ago(old.since):'Nothing waiting','amber')+K('Active projects (WIP)',(pj.WIP||0)+(pj.Active||0),(pj.Complete||pj.Completed||0)+' completed')+K('Open tasks',tk.open,tk.open_hours+' planned hours','violet')+K('Overdue tasks',tk.overdue,tk.overdue?'Needs attention':'All on time',tk.overdue?'red':'green')+K('Completion rate',(tk.total?Math.round(tk.done/tk.total*100):0)+'%',tk.done+' of '+tk.total+' tasks closed','green');
+ $('qn').innerHTML=(rq.submitted||0)+' waiting';
+ $('q').innerHTML=d.queue.map(r=>`<tr><td>PR-${r.id}</td><td><b>${esc(r.client||'-')}</b><small>${esc(r.site_url||'')}</small></td><td><span class="chip">${esc(CH[r.source]||r.source)}</span></td><td>${r.tasks} tasks · ${r.hours} h</td><td>${ago(r.since)}</td></tr>`).join('')||'<tr><td colspan="5" style="color:var(--mute)">No proposals are waiting for approval.</td></tr>';
+ const P=[['Preview',rq.preview||0,'var(--grey)'],['Submitted',rq.submitted||0,'var(--amber)'],['Approved',rq.approved||0,'var(--green)'],['Needs information',rq.needs_info||0,'var(--violet)'],['Rejected',rq.rejected||0,'var(--red)']],pm=Math.max(1,...P.map(p=>p[1]));
+ $('pipe').innerHTML=P.map(p=>`<div class="row"><span>${p[0]}</span>${bar(p[1]/pm*100,p[2])}<span>${p[1]}</span></div>`).join('');
+ const dec=(rq.approved||0)+(rq.rejected||0);$('conv').innerHTML='Approval conversion <b>'+(dec?Math.round((rq.approved||0)/dec*100)+'%':'–')+'</b> · Median turnaround <b>'+(d.turnaround_hours==null?'–':d.turnaround_hours+' h')+'</b>';
+ const cap=d.hours_per_day*10;let hot=null;
+ $('res').innerHTML=d.people.map(p=>{const u=Math.round(p.hours/cap*100);if(u>90&&(!hot||u>hot.u))hot={n:p.name,u};return `<div class="row u"><span>${esc(p.name)}</span>${bar(Math.min(u,100),u>90?'var(--red)':'var(--blue)')}<span>${u}% · ${p.hours} h</span></div>`}).join('')||'<span style="color:var(--mute)">No assigned tasks in this view</span>';
+ $('warn').textContent=hot?hot.n+' is over 90% utilised: rebalance suggested':'';
+ const S=d.task_status,done=S.Completed||0,prog=(S.InProgress||0)+(S['In Progress']||0),hold=S.OnHold||0,ns=Object.entries(S).filter(([k])=>!['Completed','InProgress','In Progress','OnHold','Cancelled'].includes(k)).reduce((a,[,v])=>a+v,0);
+ $('ts').innerHTML=stack([[done,'var(--green)'],[prog,'var(--blue)'],[ns,'var(--grey)'],[hold,'var(--amber)']]);
+ const L=(c,t,v)=>`<span><i class="dot" style="background:var(--${c})"></i>${t} <b>${v}</b></span>`;
+ $('tl').innerHTML=L('green','Completed',done)+L('blue','In progress',prog)+L('grey','Not started',ns)+L('amber','On hold',hold);
+ const R=d.responses,ac=R.accepted||0,aw=(R.awaiting||0)+(R.pending||0)+(R.help||0),de=R.rejected||0,rt=ac+aw+de;
+ $('rs').innerHTML=stack([[ac,'var(--green)'],[aw,'var(--grey)'],[de,'var(--red)']]);$('rl').innerHTML='Acceptance rate <b>'+(rt?Math.round(ac/rt*100)+'%':'–')+'</b> · '+aw+' awaiting · '+de+' declined';
+ const ent=Object.entries(d.sources),tot=ent.reduce((a,[,v])=>a+v,0);let acc=0;
+ const grad=ent.length?'conic-gradient('+ent.map(([k,v])=>{const a=acc;acc+=v/tot*100;return `${CC[k]||'var(--grey)'} ${a}% ${acc}%`}).join(',')+')':'conic-gradient(var(--track) 0 100%)';
+ const side=Array.from({length:14},(_,i)=>`<i style="transform:translateZ(${-(14-i)}px);filter:brightness(.55)"></i>`).join('');
+ $('don').innerHTML=`<div class="pie" style="--g:${grad}"><div class="stage">${side}<i></i></div><div class="ctr"><b>${tot}</b><span>proposals</span></div></div><div>${ent.map(([k,v])=>`<div><i class="dot" style="background:${CC[k]||'var(--grey)'}"></i>${esc(CH[k]||k)} <b>${Math.round(v/tot*100)}%</b></div>`).join('')||'No proposals in this view'}</div>`;
+ const n=+d.filters.days,days=[];for(let i=n-1;i>=0;i--){const x=new Date();x.setDate(x.getDate()-i);days.push(x.toISOString().slice(0,10))}
+ const tm=Object.fromEntries(d.trend.map(t=>[t.d,t.n]));let vs=days.map(x=>tm[x]||0),lab=days.slice();
+ if(n>31){const w=[],wl=[];for(let i=0;i<vs.length;i+=7){w.push(vs.slice(i,i+7).reduce((a,b)=>a+b,0));wl.push(days[i])}vs=w;lab=wl;$('vt').textContent='New proposals per week'}else $('vt').textContent='New proposals per day';
+ const vm=Math.max(1,...vs);$('vol').innerHTML=vs.map((v,i)=>`<i title="${lab[i]}: ${v}" style="height:${Math.max(v/vm*100,v?5:1)}%"></i>`).join('');$('v0').textContent=days[0].slice(5);$('v1').textContent=days[n-1].slice(5);
+ $('act').innerHTML=d.activity.map(a=>`<div><b>${esc(a.actor||'System')}</b> ${esc(EV[a.event]||a.event)} ${a.request_id?'PR-'+a.request_id:''} <span>· ${ago(a.created_at)} ago</span></div>`).join('')||'<span>No activity in this view</span>';
+ const M=d.mail;$('mail').innerHTML=[['Delivered',M.sent||0],['Queued',M.queued||0],['Failed',M.failed||0,1],['Duplicates blocked',M.skipped||0]].map(([l,v,r])=>`<div><small>${l}</small><b${r&&v?' style="color:var(--red)"':''}>${v}</b></div>`).join('')}
+document.addEventListener('pointermove',e=>{if(matchMedia('(prefers-reduced-motion:reduce)').matches||e.pointerType!=='mouse')return;
+ document.querySelectorAll('.card:hover').forEach(c=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.setProperty('--ry',(x*5).toFixed(2)+'deg');c.style.setProperty('--rx',(-y*5).toFixed(2)+'deg')})});
+document.addEventListener('pointerout',e=>{const c=e.target.closest&&e.target.closest('.card');if(c){c.style.setProperty('--rx','0deg');c.style.setProperty('--ry','0deg')}});
+function drawInsights(x){const on=!!x;for(const id of['ai-sec','mg-sec','pj-sec','pf-sec'])$(id).hidden=!on;if(!x)return;
+ const li=(a,b)=>`<div class="li">${a}<small>${b}</small></div>`,none=t=>`<div class="li"><small>${t}</small></div>`;
+ $('ai-src').textContent=x.ai==='ai'?'AI-assisted':'Rule-based';$('ai-sum').textContent=x.summary;
+ $('ai-risk').innerHTML=x.risks.map(r=>li(`<span class="lv ${r.level}">${r.level}</span><b>${esc(r.title)}</b>`,`${esc(r.project)} · ${esc(r.employee||'unassigned')} · planned ${esc(r.end_date)}, forecast ${esc(r.forecast_end)}<br>${r.reasons.slice(0,2).map(esc).join('; ')}`)).join('')||none('No task is at risk.');
+ $('ai-rec').innerHTML=x.recommendations.map(r=>li(`<b>${esc(r.task)}</b>${r.to?` → ${esc(r.to)}`:''}`,`${esc(r.project)}${r.from?' · from '+esc(r.from):''}<br>${esc(r.reason)}`)).join('')||none('No reassignment needed.');
+ $('ai-bn').innerHTML=x.bottlenecks.map(b=>li(esc(b.name),esc(b.detail))).join('')||none('No bottleneck found.');
+ $('av').innerHTML=x.workload.map(w=>`<div class="row u"><span>${esc(w.name)} <span class="st ${w.status}">${w.status.replace('_',' ')}</span></span>${bar(Math.min(w.utilisation,100),w.status==='overloaded'?'var(--red)':w.status==='busy'?'var(--amber)':'var(--green)')}<span>${w.active_tasks} tasks · ${w.free_hours} h free${w.on_leave_until?' · back '+esc(w.on_leave_until):''}</span></div>`).join('')||none('No team data.');
+ $('od').innerHTML=x.overdue.map(t=>li(`<b>${esc(t.title)}</b>`,`${esc(t.project)} · ${esc(t.employee||'unassigned')} · ${t.days_late} day(s) late`)).join('')||none('Nothing is overdue.');
+ $('up').innerHTML=x.upcoming.map(t=>li(`<b>${esc(t.title)}</b>`,`${esc(t.project)} · ${esc(t.employee||'unassigned')} · ${t.in_days===0?'today':'in '+t.in_days+' day(s)'} · ${t.completion}% done`)).join('')||none('No deadlines this week.');
+ const HC={on_track:'var(--green)',at_risk:'var(--amber)',late:'var(--red)'};
+ $('pj').innerHTML=x.projects.map(p=>li(`<b>${esc(p.title)}</b> <span style="color:${HC[p.health]}">${p.health.replace('_',' ')}</span>`,`<div class="tm"><i style="width:${p.progress}%;background:${HC[p.health]}"></i></div>${p.progress}% · ${p.open} open · planned ${esc(p.planned_end)} · forecast ${esc(p.forecast_end)}${p.delay_days?' (+'+p.delay_days+' d)':''}`)).join('')||none('No active projects.');
+ $('ms').innerHTML=x.milestones.map(m=>li(`<b>${esc(m.title)}</b> <span style="color:${m.status==='late'?'var(--red)':'var(--mute)'}">${esc(m.status)}</span>`,`${esc(m.project)} · ${esc(m.from_date||'')} → ${esc(m.to_date||'')}`)).join('')||none('No open milestones.');
+ $('pf').innerHTML=x.performance.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.done_30d}</td><td>${p.on_time_pct==null?'–':p.on_time_pct+'%'}</td><td>${p.open_tasks}</td><td>${p.overdue}</td><td>${p.acceptance_pct==null?'–':p.acceptance_pct+'%'}</td></tr>`).join('')||'<tr><td colspan="6">No data yet</td></tr>';}
+async function askAi(){const q=$('ai-q').value.trim();if(!q)return;$('ai-ans').textContent='Thinking…';
+ try{const r=await fetch('dash/ask',{method:'POST',headers:{'Content-Type':'application/json','X-Dash-Token':sessionStorage.getItem('dt')||''},body:JSON.stringify({question:q})});const j=await r.json();if(!r.ok)throw new Error(j.data||'Error');$('ai-ans').textContent=j.data.answer}catch(e){$('ai-ans').textContent=e.message}}
+$('ai-go').onclick=askAi;$('ai-q').onkeydown=e=>{if(e.key==='Enter')askAi()};
+load();setInterval(load,60000);
+</script>
+</body>
+</html>
